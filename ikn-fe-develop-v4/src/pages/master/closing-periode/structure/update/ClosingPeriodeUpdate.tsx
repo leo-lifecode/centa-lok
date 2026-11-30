@@ -10,7 +10,7 @@ import { fetchDataClosingPeriode, updateClosingPeriode } from '@pages/master/clo
 const FORMAT_TAMPIL = 'DD-MM-YYYY';
 const FORMAT_API = 'YYYY-MM-DD';
 interface FormValues { periodName: string; rentang: [Dayjs, Dayjs]; }
-interface LocationState { record?: ClosingPeriodeType; }
+interface LocationState { record?: ClosingPeriodeType; year?: number; }
 
 export default function ClosingPeriodeUpdate() {
   const navigate = useNavigate();
@@ -62,7 +62,7 @@ export default function ClosingPeriodeUpdate() {
       setSaving(true);
       await updateClosingPeriode(id, payload);
       showNotification('success', 'Berhasil', 'Periode berhasil diubah');
-      navigate('/closing-periode', { replace: true });
+      navigate('/closing-periode', { replace: true, state: { year: dayjs(record.startDate.slice(0, 10)).year() } });
     } catch (error) {
       showNotification('error', 'Gagal', handleMessageError(error, 'Gagal mengubah periode'));
     } finally { setSaving(false); }
