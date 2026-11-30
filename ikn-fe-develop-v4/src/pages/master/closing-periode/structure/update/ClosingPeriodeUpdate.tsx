@@ -62,7 +62,7 @@ export default function ClosingPeriodeUpdate() {
       setSaving(true);
       await updateClosingPeriode(id, payload);
       showNotification('success', 'Berhasil', 'Periode berhasil diubah');
-      navigate('/closing-periode', { replace: true, state: { year: dayjs(record.startDate.slice(0, 10)).year() } });
+      navigate('/closing-periode', { replace: true, state: { year: start.year() } });
     } catch (error) {
       showNotification('error', 'Gagal', handleMessageError(error, 'Gagal mengubah periode'));
     } finally { setSaving(false); }
@@ -80,7 +80,7 @@ export default function ClosingPeriodeUpdate() {
           <DatePicker.RangePicker format={FORMAT_TAMPIL} style={{ width: '100%' }} />
         </Form.Item>
         <Space>
-          <Button onClick={() => navigate('/closing-periode')}>Batal</Button>
+          <Button onClick={() => navigate('/closing-periode', { state: { year: record?.startDate ? dayjs(record.startDate.slice(0, 10)).year() : (location.state as LocationState | null)?.year } })}>Batal</Button>
           <Button type="primary" htmlType="submit" loading={saving} disabled={!record}>Simpan</Button>
         </Space>
       </Form>
