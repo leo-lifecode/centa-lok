@@ -1,6 +1,6 @@
 export type StatusPeriode = 'OPEN' | 'CLOSED';
 
-export interface TutupBukuType {
+export interface ClosingPeriodeType {
   id: string;
   tahun: number; // Tahun pembukuan
   bulan: number; // 1 - 12
@@ -12,7 +12,7 @@ export interface TutupBukuType {
   waktuPerubahan: string | null; // ISO datetime
 }
 
-export interface UpdateTutupBukuPayload {
+export interface UpdateClosingPeriodePayload {
   tanggalTutupBuku?: string;
   status?: StatusPeriode;
 }
