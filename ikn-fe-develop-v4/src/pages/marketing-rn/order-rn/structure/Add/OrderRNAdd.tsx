@@ -431,6 +431,7 @@ export default function OrderRNAdd() {
               }}
             >
               <DatePicker
+                respectClosing
                 prefix={<Calendar />}
                 style={{ width: '100%' }}
                 placeholder="Tanggal Order"

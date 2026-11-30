@@ -22,6 +22,7 @@ import { useAppNavigate } from '@/hooks/React/useAppNavigate';
 import { useState } from '@/hooks/React/useState';
 import { Button, Card } from '@/components/ui';
 import { useDelOrderRN, useOrderRN } from './hooks/useOrderRN';
+import { useClosingPeriode } from '@/hooks/useClosingPeriode';
 import AlertCustome from '@/components/atoms/AlertCustome/AlertCustome';
 import { handleMessageError } from '@/utils/func/func';
 import { useAccess } from '@/contexts/AccessContext';
@@ -32,6 +33,7 @@ dayjs.extend(timezone);
 type DataIndex = keyof OrderPraInterfaces.PurchaseOrderData;
 
 export default function OrderRNPage() {
+  const { isDateClosed } = useClosingPeriode();
   const navigate = useAppNavigate();
   const { access } = useAccess();
   const [searchText, setSearchText] = useState('');
@@ -300,6 +302,7 @@ export default function OrderRNPage() {
           <ButtonEditGroup
             disabled={
               !record?.status?.toLowerCase()?.includes('waiting') ||
+              isDateClosed(record?.date) ||
               !hasAccessButton(acc, '/po-order-prn', 'edit')
             }
             onClick={() => handleEdit(record.id)}
@@ -308,12 +311,13 @@ export default function OrderRNPage() {
             title="Apakah Anda yakin ingin menghapus data ini?"
             okText="Ya"
             cancelText="Batal"
-            disabled={!record?.status?.toLowerCase()?.includes('waiting')}
+            disabled={!record?.status?.toLowerCase()?.includes('waiting') || isDateClosed(record?.date)}
             onConfirm={() => handleDelete(record.id)} // Fungsi delete
           >
             <Button
               disabled={
                 !record?.status?.toLowerCase()?.includes('waiting') ||
+                isDateClosed(record?.date) ||
                 !hasAccessButton(acc, '/po-order-prn', 'delete')
               }
               type="primary"
