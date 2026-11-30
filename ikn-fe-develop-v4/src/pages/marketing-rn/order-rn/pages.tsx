@@ -311,7 +311,9 @@ export default function OrderRNPage() {
             title="Apakah Anda yakin ingin menghapus data ini?"
             okText="Ya"
             cancelText="Batal"
-            disabled={!record?.status?.toLowerCase()?.includes('waiting') || isDateClosed(record?.date)}
+            disabled={
+              !record?.status?.toLowerCase()?.includes('waiting') || isDateClosed(record?.date)
+            }
             onConfirm={() => handleDelete(record.id)} // Fungsi delete
           >
             <Button

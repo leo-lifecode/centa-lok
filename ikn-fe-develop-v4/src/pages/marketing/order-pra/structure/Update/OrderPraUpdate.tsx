@@ -559,6 +559,7 @@ export default function OrderPraUpdate() {
               }}
             >
               <DatePicker
+                respectClosing
                 prefix={<Calendar />}
                 style={{ width: '100%' }}
                 placeholder="Tanggal Pesanan"
