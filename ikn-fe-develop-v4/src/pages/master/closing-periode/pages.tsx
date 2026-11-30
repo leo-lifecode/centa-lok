@@ -27,7 +27,7 @@ export default function ClosingPeriodePage() {
         <Space>
           <Button icon={<EditOutlined />} disabled={row.status === 'closed'}
             title={row.status === 'closed' ? 'Buka kembali periode untuk mengubah' : undefined}
-            onClick={() => navigate('/closing-periode/edit/' + row.id, { state: { record: row } })}>Ubah</Button>
+            onClick={() => navigate('/closing-periode/edit/' + row.id, { state: { record: row, year: tahun } })}>Ubah</Button>
           {row.status === 'open' ? (
             <Popconfirm title={`Tutup periode "${row.periodName}"?`}
               description="Setelah ditutup, input bertanggal pada periode ini akan ditolak."
@@ -49,7 +49,7 @@ export default function ClosingPeriodePage() {
   return (
     <Card title="Master Periode Tutup Buku" extra={<Space><span>Tahun</span>
       <Select value={tahun} options={tahunOptions} onChange={setTahun} style={{ width: 110 }} />
-      <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/closing-periode/add')}>Tambah</Button>
+      <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/closing-periode/add', { state: { year: tahun } })}>Tambah</Button>
     </Space>} style={{ boxShadow: '0px 2px 5px rgba(0, 0, 0, 0.1)' }}>
       <Table rowKey="id" loading={loading} columns={columns} dataSource={data} pagination={false}
         scroll={{ x: 'max-content' }} size="middle"
