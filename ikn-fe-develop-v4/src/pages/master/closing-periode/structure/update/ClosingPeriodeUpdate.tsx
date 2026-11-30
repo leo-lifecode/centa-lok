@@ -10,7 +10,7 @@ import { fetchDataClosingPeriode, updateClosingPeriode } from '@pages/master/clo
 const FORMAT_TAMPIL = 'DD-MM-YYYY';
 const FORMAT_API = 'YYYY-MM-DD';
 interface FormValues { periodName: string; rentang: [Dayjs, Dayjs]; }
-interface LocationState { record?: ClosingPeriodeType; year?: number; }
+interface LocationState { record?: ClosingPeriodeType; }
 
 export default function ClosingPeriodeUpdate() {
   const navigate = useNavigate();
@@ -29,12 +29,10 @@ export default function ClosingPeriodeUpdate() {
       return;
     }
     let active = true;
-    const currentYear = dayjs().year();
-    const years = Array.from({ length: 7 }, (_, index) => currentYear - 3 + index);
-    Promise.all(years.map((year) => fetchDataClosingPeriode(year)))
-      .then((yearlyData) => {
+    fetchDataClosingPeriode()
+      .then((allData) => {
         if (!active) return;
-        const found = yearlyData.flat().find((item) => item.id === id) ?? null;
+        const found = allData.find((item) => item.id === id) ?? null;
         setRecord(found);
         if (!found) showNotification('error', 'Gagal', 'Data periode tidak ditemukan');
       })
@@ -62,7 +60,7 @@ export default function ClosingPeriodeUpdate() {
       setSaving(true);
       await updateClosingPeriode(id, payload);
       showNotification('success', 'Berhasil', 'Periode berhasil diubah');
-      navigate('/closing-periode', { replace: true, state: { year: start.year() } });
+      navigate('/closing-periode', { replace: true });
     } catch (error) {
       showNotification('error', 'Gagal', handleMessageError(error, 'Gagal mengubah periode'));
     } finally { setSaving(false); }
@@ -80,7 +78,7 @@ export default function ClosingPeriodeUpdate() {
           <DatePicker.RangePicker format={FORMAT_TAMPIL} style={{ width: '100%' }} />
         </Form.Item>
         <Space>
-          <Button onClick={() => navigate('/closing-periode', { state: { year: record?.startDate ? dayjs(record.startDate.slice(0, 10)).year() : (location.state as LocationState | null)?.year } })}>Batal</Button>
+          <Button onClick={() => navigate('/closing-periode')}>Batal</Button>
           <Button type="primary" htmlType="submit" loading={saving} disabled={!record}>Simpan</Button>
         </Space>
       </Form>
