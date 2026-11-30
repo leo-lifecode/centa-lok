@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, Card, DatePicker, Form, Input, Select, Space } from 'antd';
 import type { Dayjs } from 'dayjs';
-import { useLocation, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { showNotification } from '@/contexts/services/notificationService';
 import { handleMessageError } from '@/utils/func/func';
 import type { CreateClosingPeriodePayload } from '@pages/master/closing-periode/interface/ClosingPeriodeInterfaces';
@@ -13,7 +13,6 @@ interface FormValues { periodName: string; rentang: [Dayjs, Dayjs]; status: 'ope
 
 export default function ClosingPeriodeAdd() {
   const navigate = useNavigate();
-  const location = useLocation();
   const [form] = Form.useForm<FormValues>();
   const [saving, setSaving] = useState(false);
 
