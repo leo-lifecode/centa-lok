@@ -1,18 +1,29 @@
-export type StatusPeriode = 'OPEN' | 'CLOSED';
+export type StatusPeriode = 'open' | 'closed';
+
+interface UserRef {
+  id: string;
+  name: string;
+}
 
 export interface ClosingPeriodeType {
   id: string;
-  tahun: number; // Tahun pembukuan
-  bulan: number; // 1 - 12
-  tanggalAwal: string; // YYYY-MM-DD, awal periode
-  tanggalAkhir: string; // YYYY-MM-DD, akhir periode
-  tanggalTutupBuku: string; // YYYY-MM-DD
+  periodName: string;
+  startDate: string; // ISO date
+  endDate: string; // ISO date
   status: StatusPeriode;
-  diubahOleh: string | null; // user yang melakukan perubahan
-  waktuPerubahan: string | null; // ISO datetime
+  createdBy: string;
+  updatedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+  User_ClosingPeriods_createdByToUser?: UserRef | null;
+  User_ClosingPeriods_updatedByToUser?: UserRef | null;
 }
 
-export interface UpdateClosingPeriodePayload {
-  tanggalTutupBuku?: string;
+export interface CreateClosingPeriodePayload {
+  periodName: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
   status?: StatusPeriode;
 }
+
+export type UpdateClosingPeriodePayload = Partial<CreateClosingPeriodePayload>;

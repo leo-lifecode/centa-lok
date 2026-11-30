@@ -1,38 +1,37 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Card, DatePicker, Modal, Popconfirm, Select, Space, Table, Tag } from 'antd';
+import { Button, Card, DatePicker, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag } from 'antd';
 import type { TableColumnsType } from 'antd';
-import { EditOutlined, LockOutlined, UnlockOutlined } from '@ant-design/icons';
+import { EditOutlined, LockOutlined, PlusOutlined, UnlockOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { showNotification } from '@/contexts/services/notificationService';
+import { handleMessageError } from '@/utils/func/func';
 import * as ClosingPeriodeInterfaces from '@pages/master/closing-periode/interface/ClosingPeriodeInterfaces';
-import { fetchDataClosingPeriode, updateClosingPeriode } from '@pages/master/closing-periode/service/ClosingPeriodeAxios';
+import {
+  fetchDataClosingPeriode,
+  posClosingPeriode,
+  updateClosingPeriode,
+} from '@pages/master/closing-periode/service/ClosingPeriodeAxios';
 
-const NAMA_BULAN = [
-  'Januari',
-  'Februari',
-  'Maret',
-  'April',
-  'Mei',
-  'Juni',
-  'Juli',
-  'Agustus',
-  'September',
-  'Oktober',
-  'November',
-  'Desember',
-];
 const FORMAT_TAMPIL = 'DD-MM-YYYY';
+const FORMAT_API = 'YYYY-MM-DD';
+// Tanggal dari DB bertipe DATE; ambil 10 karakter pertama agar tidak bergeser oleh zona waktu.
+const tgl = (value: string) => dayjs(value.slice(0, 10)).format(FORMAT_TAMPIL);
 
-// TODO: ganti dengan nama user login (dari context auth) saat backend tersedia.
-const CURRENT_USER = 'Administrator';
+interface FormValues {
+  periodName: string;
+  rentang: [Dayjs, Dayjs];
+  status: ClosingPeriodeInterfaces.StatusPeriode;
+}
 
 export default function ClosingPeriodePage() {
   const thisYear = dayjs().year();
   const [tahun, setTahun] = useState<number>(thisYear);
   const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [data, setData] = useState<ClosingPeriodeInterfaces.ClosingPeriodeType[]>([]);
+  const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ClosingPeriodeInterfaces.ClosingPeriodeType | null>(null);
-  const [tanggalBaru, setTanggalBaru] = useState<Dayjs | null>(null);
+  const [form] = Form.useForm<FormValues>();
 
   const tahunOptions = useMemo(
     () => Array.from({ length: 7 }, (_, i) => thisYear - 3 + i).map((y) => ({ value: y, label: String(y) })),
@@ -44,7 +43,7 @@ export default function ClosingPeriodePage() {
       setLoading(true);
       setData(await fetchDataClosingPeriode(year));
     } catch (e) {
-      showNotification('error', 'Gagal', 'Gagal memuat data tutup buku');
+      showNotification('error', 'Gagal', handleMessageError(e, 'Gagal memuat data periode tutup buku'));
     } finally {
       setLoading(false);
     }
@@ -54,68 +53,90 @@ export default function ClosingPeriodePage() {
     load(tahun);
   }, [tahun]);
 
+  const openAdd = () => {
+    setEditing(null);
+    form.resetFields();
+    form.setFieldsValue({ status: 'open' });
+    setModalOpen(true);
+  };
+
+  const openEdit = (row: ClosingPeriodeInterfaces.ClosingPeriodeType) => {
+    setEditing(row);
+    form.setFieldsValue({
+      periodName: row.periodName,
+      rentang: [dayjs(row.startDate.slice(0, 10)), dayjs(row.endDate.slice(0, 10))],
+      status: row.status,
+    });
+    setModalOpen(true);
+  };
+
+  const handleSubmit = async (values: FormValues) => {
+    const [start, end] = values.rentang;
+    try {
+      setSaving(true);
+      if (editing) {
+        await updateClosingPeriode(editing.id, {
+          periodName: values.periodName,
+          startDate: start.format(FORMAT_API),
+          endDate: end.format(FORMAT_API),
+        });
+        showNotification('success', 'Berhasil', 'Periode berhasil diubah');
+      } else {
+        await posClosingPeriode({
+          periodName: values.periodName,
+          startDate: start.format(FORMAT_API),
+          endDate: end.format(FORMAT_API),
+          status: values.status,
+        });
+        showNotification('success', 'Berhasil', 'Periode berhasil ditambahkan');
+      }
+      setModalOpen(false);
+      // Jika periode jatuh di tahun lain, pindah ke tahun tersebut agar langsung terlihat.
+      if (!editing && start.year() !== tahun) setTahun(start.year());
+      else await load(tahun);
+    } catch (e) {
+      showNotification(
+        'error',
+        'Gagal',
+        handleMessageError(e, editing ? 'Gagal mengubah periode' : 'Gagal menambahkan periode')
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleStatus = async (
     row: ClosingPeriodeInterfaces.ClosingPeriodeType,
     status: ClosingPeriodeInterfaces.StatusPeriode
   ) => {
     try {
-      const updated = await updateClosingPeriode(tahun, row.id, { status }, CURRENT_USER);
-      setData((prev) => prev.map((item) => (item.id === row.id ? updated : item)));
+      await updateClosingPeriode(row.id, { status });
       showNotification(
         'success',
         'Berhasil',
-        status === 'CLOSED' ? 'Periode berhasil ditutup' : 'Periode berhasil dibuka kembali'
+        status === 'closed' ? 'Periode berhasil ditutup' : 'Periode berhasil dibuka kembali'
       );
+      await load(tahun);
     } catch (e) {
-      showNotification('error', 'Gagal', 'Gagal mengubah status periode');
-    }
-  };
-
-  const handleSaveTanggal = async () => {
-    if (!editing || !tanggalBaru) return;
-    try {
-      const updated = await updateClosingPeriode(
-        tahun,
-        editing.id,
-        { tanggalTutupBuku: tanggalBaru.format('YYYY-MM-DD') },
-        CURRENT_USER
-      );
-      setData((prev) => prev.map((item) => (item.id === editing.id ? updated : item)));
-      showNotification('success', 'Berhasil', 'Tanggal tutup buku berhasil diubah');
-      setEditing(null);
-    } catch (e) {
-      showNotification('error', 'Gagal', 'Gagal mengubah tanggal tutup buku');
+      showNotification('error', 'Gagal', handleMessageError(e, 'Gagal mengubah status periode'));
     }
   };
 
   const columns: TableColumnsType<ClosingPeriodeInterfaces.ClosingPeriodeType> = [
-    { title: 'Tahun', dataIndex: 'tahun', width: 90, align: 'center' },
+    { title: 'Nama Periode', dataIndex: 'periodName', width: 220 },
     {
-      title: 'Periode',
-      dataIndex: 'bulan',
-      width: 130,
-      render: (bulan: number) => NAMA_BULAN[bulan - 1],
-    },
-    {
-      title: 'Tanggal Awal',
-      dataIndex: 'tanggalAwal',
+      title: 'Tanggal Mulai',
+      dataIndex: 'startDate',
       width: 130,
       align: 'center',
-      render: (value: string) => dayjs(value).format(FORMAT_TAMPIL),
+      render: (value: string) => tgl(value),
     },
     {
       title: 'Tanggal Akhir',
-      dataIndex: 'tanggalAkhir',
+      dataIndex: 'endDate',
       width: 130,
       align: 'center',
-      render: (value: string) => dayjs(value).format(FORMAT_TAMPIL),
-    },
-    {
-      title: 'Tanggal Tutup Buku',
-      dataIndex: 'tanggalTutupBuku',
-      width: 170,
-      align: 'center',
-      render: (value: string) => dayjs(value).format(FORMAT_TAMPIL),
+      render: (value: string) => tgl(value),
     },
     {
       title: 'Status',
@@ -123,20 +144,26 @@ export default function ClosingPeriodePage() {
       width: 110,
       align: 'center',
       render: (status: ClosingPeriodeInterfaces.StatusPeriode) =>
-        status === 'CLOSED' ? <Tag color="red">Ditutup</Tag> : <Tag color="green">Terbuka</Tag>,
+        status === 'closed' ? <Tag color="red">Ditutup</Tag> : <Tag color="green">Terbuka</Tag>,
+    },
+    {
+      title: 'Dibuat Oleh',
+      dataIndex: ['User_ClosingPeriods_createdByToUser', 'name'],
+      width: 150,
+      render: (value?: string) => value ?? '-',
     },
     {
       title: 'Diubah Oleh',
-      dataIndex: 'diubahOleh',
-      width: 140,
-      render: (value: string | null) => value ?? '-',
+      dataIndex: ['User_ClosingPeriods_updatedByToUser', 'name'],
+      width: 150,
+      render: (value?: string) => value ?? '-',
     },
     {
       title: 'Waktu Perubahan',
-      dataIndex: 'waktuPerubahan',
+      dataIndex: 'updatedAt',
       width: 170,
       align: 'center',
-      render: (value: string | null) => (value ? dayjs(value).format('DD-MM-YYYY HH:mm') : '-'),
+      render: (value: string) => dayjs(value).format('DD-MM-YYYY HH:mm'),
     },
     {
       title: 'Aksi',
@@ -147,20 +174,19 @@ export default function ClosingPeriodePage() {
         <Space>
           <Button
             icon={<EditOutlined />}
-            onClick={() => {
-              setEditing(row);
-              setTanggalBaru(dayjs(row.tanggalTutupBuku));
-            }}
+            disabled={row.status === 'closed'}
+            title={row.status === 'closed' ? 'Buka kembali periode untuk mengubah' : undefined}
+            onClick={() => openEdit(row)}
           >
-            Ubah Tanggal
+            Ubah
           </Button>
-          {row.status === 'OPEN' ? (
+          {row.status === 'open' ? (
             <Popconfirm
-              title={`Tutup periode ${NAMA_BULAN[row.bulan - 1]} ${row.tahun}?`}
+              title={`Tutup periode "${row.periodName}"?`}
               description="Setelah ditutup, input bertanggal pada periode ini akan ditolak."
               okText="Ya, Tutup"
               cancelText="Batal"
-              onConfirm={() => handleStatus(row, 'CLOSED')}
+              onConfirm={() => handleStatus(row, 'closed')}
             >
               <Button type="primary" danger icon={<LockOutlined />}>
                 Tutup
@@ -168,11 +194,11 @@ export default function ClosingPeriodePage() {
             </Popconfirm>
           ) : (
             <Popconfirm
-              title={`Buka kembali periode ${NAMA_BULAN[row.bulan - 1]} ${row.tahun}?`}
+              title={`Buka kembali periode "${row.periodName}"?`}
               description="Input bertanggal pada periode ini akan diizinkan lagi."
               okText="Ya, Buka"
               cancelText="Batal"
-              onConfirm={() => handleStatus(row, 'OPEN')}
+              onConfirm={() => handleStatus(row, 'open')}
             >
               <Button icon={<UnlockOutlined />}>Buka Kembali</Button>
             </Popconfirm>
@@ -185,21 +211,18 @@ export default function ClosingPeriodePage() {
   return (
     <>
       <Card
-        title="Master Tanggal Tutup Buku"
+        title="Master Periode Tutup Buku"
         extra={
           <Space>
-            <span>Tahun pembukuan</span>
+            <span>Tahun</span>
             <Select value={tahun} options={tahunOptions} onChange={setTahun} style={{ width: 110 }} />
+            <Button type="primary" icon={<PlusOutlined />} onClick={openAdd}>
+              Tambah
+            </Button>
           </Space>
         }
         style={{ boxShadow: '0px 2px 5px rgba(0, 0, 0, 0.1)' }}
       >
-        <Alert
-          type="info"
-          showIcon
-          style={{ marginBottom: 16 }}
-          message="Hanya user dengan akses administrator yang boleh mengatur tanggal tutup buku. Tampilan ini masih memakai data contoh sampai API backend tersedia."
-        />
         <Table
           rowKey="id"
           loading={loading}
@@ -208,30 +231,47 @@ export default function ClosingPeriodePage() {
           pagination={false}
           scroll={{ x: 'max-content' }}
           size="middle"
+          locale={{ emptyText: `Belum ada periode untuk tahun ${tahun}. Klik "Tambah" untuk membuat periode baru.` }}
         />
       </Card>
 
       <Modal
-        open={!!editing}
-        title={editing ? `Ubah Tanggal Tutup Buku - ${NAMA_BULAN[editing.bulan - 1]} ${editing.tahun}` : ''}
+        open={modalOpen}
+        title={editing ? 'Ubah Periode Tutup Buku' : 'Tambah Periode Tutup Buku'}
         okText="Simpan"
         cancelText="Batal"
-        okButtonProps={{ disabled: !tanggalBaru }}
-        onOk={handleSaveTanggal}
-        onCancel={() => setEditing(null)}
+        confirmLoading={saving}
+        onOk={() => form.submit()}
+        onCancel={() => setModalOpen(false)}
         destroyOnClose
+        forceRender
       >
-        <p style={{ marginBottom: 8 }}>
-          Periode: {editing ? `${dayjs(editing.tanggalAwal).format(FORMAT_TAMPIL)} s/d ${dayjs(editing.tanggalAkhir).format(FORMAT_TAMPIL)}` : '-'}
-        </p>
-        <DatePicker
-          value={tanggalBaru}
-          onChange={setTanggalBaru}
-          format={FORMAT_TAMPIL}
-          style={{ width: '100%' }}
-          // Tanggal tutup buku tidak boleh sebelum awal periode.
-          disabledDate={(current) => !!editing && current.isBefore(dayjs(editing.tanggalAwal), 'day')}
-        />
+        <Form form={form} layout="vertical" onFinish={handleSubmit} style={{ marginTop: 16 }}>
+          <Form.Item
+            label="Nama Periode"
+            name="periodName"
+            rules={[{ required: true, message: 'Nama periode wajib diisi' }, { max: 255, message: 'Maksimal 255 karakter' }]}
+          >
+            <Input placeholder="Contoh: Periode November 2026" />
+          </Form.Item>
+          <Form.Item
+            label="Tanggal Mulai - Tanggal Akhir"
+            name="rentang"
+            rules={[{ required: true, message: 'Tanggal mulai dan akhir wajib diisi' }]}
+          >
+            <DatePicker.RangePicker format={FORMAT_TAMPIL} style={{ width: '100%' }} />
+          </Form.Item>
+          {!editing && (
+            <Form.Item label="Status Awal" name="status" rules={[{ required: true }]}>
+              <Select
+                options={[
+                  { value: 'open', label: 'Terbuka' },
+                  { value: 'closed', label: 'Ditutup' },
+                ]}
+              />
+            </Form.Item>
+          )}
+        </Form>
       </Modal>
     </>
   );

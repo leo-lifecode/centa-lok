@@ -1,62 +1,46 @@
-import dayjs from 'dayjs';
+import api from '@/api/axiosInstance';
+import { ThrowError } from '@/utils/helper';
 import type {
   ClosingPeriodeType,
+  CreateClosingPeriodePayload,
   UpdateClosingPeriodePayload,
 } from '@pages/master/closing-periode/interface/ClosingPeriodeInterfaces';
 
-/**
- * SERVICE SEMENTARA (FRONTEND SAJA).
- * Data disimpan di memori browser (hilang saat refresh) sampai API backend tersedia.
- * Saat backend siap, ganti isi fungsi di bawah dengan pemanggilan `api` (axiosInstance), mis.:
- *   GET   /api/v1/master/closing-periods?year=2026
- *   PATCH /api/v1/master/closing-periods/:id   { tanggalTutupBuku, status }
- * Bentuk data (ClosingPeriodeType) dan nama fungsi dibuat tetap agar halaman tidak perlu diubah.
- */
+const BASE = '/api/v1/master/closing-periods';
 
-const store = new Map<number, ClosingPeriodeType[]>();
-const delay = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
+export const fetchDataClosingPeriode = async (year: number): Promise<ClosingPeriodeType[]> => {
+  try {
+    const result = await api.get(`${BASE}?year=${year}&page=1&limit=100`);
+    return result.data?.data?.data ?? [];
+  } catch (e: any) {
+    ThrowError(e);
+    return [];
+  }
+};
 
-const buildYear = (tahun: number): ClosingPeriodeType[] =>
-  Array.from({ length: 12 }, (_, i) => {
-    const start = dayjs(`${tahun}-${String(i + 1).padStart(2, '0')}-01`);
-    const end = start.endOf('month');
-    // Contoh awal: bulan yang sudah lewat ditutup, sisanya terbuka.
-    const closed = end.isBefore(dayjs(), 'day');
-    return {
-      id: `${tahun}-${i + 1}`,
-      tahun,
-      bulan: i + 1,
-      tanggalAwal: start.format('YYYY-MM-DD'),
-      tanggalAkhir: end.format('YYYY-MM-DD'),
-      tanggalTutupBuku: end.format('YYYY-MM-DD'),
-      status: closed ? 'CLOSED' : 'OPEN',
-      diubahOleh: closed ? 'Administrator' : null,
-      waktuPerubahan: closed ? end.add(1, 'day').toISOString() : null,
-    } as ClosingPeriodeType;
-  });
-
-export const fetchDataClosingPeriode = async (tahun: number): Promise<ClosingPeriodeType[]> => {
-  await delay();
-  if (!store.has(tahun)) store.set(tahun, buildYear(tahun));
-  return [...(store.get(tahun) as ClosingPeriodeType[])];
+export const posClosingPeriode = async (
+  payload: CreateClosingPeriodePayload
+): Promise<ClosingPeriodeType> => {
+  try {
+    const result = await api.post(BASE, payload);
+    if (![200, 201].includes(result.status)) throw new Error('Terjadi kesalahan');
+    return result.data.data;
+  } catch (e: any) {
+    ThrowError(e);
+    throw e;
+  }
 };
 
 export const updateClosingPeriode = async (
-  tahun: number,
   id: string,
-  payload: UpdateClosingPeriodePayload,
-  userName: string
+  payload: UpdateClosingPeriodePayload
 ): Promise<ClosingPeriodeType> => {
-  await delay();
-  const rows = store.get(tahun) ?? buildYear(tahun);
-  const index = rows.findIndex((row) => row.id === id);
-  if (index === -1) throw new Error('Periode tidak ditemukan');
-  rows[index] = {
-    ...rows[index],
-    ...payload,
-    diubahOleh: userName,
-    waktuPerubahan: new Date().toISOString(),
-  };
-  store.set(tahun, rows);
-  return rows[index];
+  try {
+    const result = await api.patch(`${BASE}/${id}`, payload);
+    if (![200, 201].includes(result.status)) throw new Error('Terjadi kesalahan');
+    return result.data.data;
+  } catch (e: any) {
+    ThrowError(e);
+    throw e;
+  }
 };
