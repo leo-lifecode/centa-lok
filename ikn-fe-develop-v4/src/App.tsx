@@ -15,6 +15,8 @@ const KategoriUpdate = lazy(
 );
 const SatuanPage = lazy(() => import('./pages/master/satuan/pages'));
 const ClosingPeriodePage = lazy(() => import('./pages/master/closing-periode/pages'));
+const ClosingPeriodeAdd = lazy(() => import('./pages/master/closing-periode/structure/add/ClosingPeriodeAdd'));
+const ClosingPeriodeUpdate = lazy(() => import('./pages/master/closing-periode/structure/update/ClosingPeriodeUpdate'));
 const SatuanAdd = lazy(() => import('./pages/master/satuan/structure/Add/SatuanAdd'));
 
 const SatuanUpdate = lazy(() => import('./pages/master/satuan/structure/Update/SatuanUpdate'));
@@ -479,6 +481,8 @@ function App() {
             <Route path="kategori/edit/:id" element={<KategoriUpdate />} />
             <Route path="satuan" element={<SatuanPage />} />
             <Route path="closing-periode" element={<ClosingPeriodePage />} />
+            <Route path="closing-periode/add" element={<ClosingPeriodeAdd />} />
+            <Route path="closing-periode/edit/:id" element={<ClosingPeriodeUpdate />} />
             <Route path="satuan/add" element={<SatuanAdd />} />
             <Route path="satuan/edit/:id" element={<SatuanUpdate />} />
             <Route path="barang-jadi" element={<BarangjadiPage />} />

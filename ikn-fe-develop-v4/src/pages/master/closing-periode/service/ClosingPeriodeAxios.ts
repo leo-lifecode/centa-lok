@@ -8,9 +8,9 @@ import type {
 
 const BASE = '/api/v1/master/closing-periods';
 
-export const fetchDataClosingPeriode = async (year: number): Promise<ClosingPeriodeType[]> => {
+export const fetchDataClosingPeriode = async (): Promise<ClosingPeriodeType[]> => {
   try {
-    const result = await api.get(`${BASE}?year=${year}&page=1&limit=100`);
+    const result = await api.get(`${BASE}?page=1&limit=100`);
     return result.data?.data?.data ?? [];
   } catch (e: any) {
     ThrowError(e);
