@@ -1,9 +1,9 @@
-import { Button, Card, Popconfirm, Space, Table, Tag } from 'antd';
+import { Button, Card, Popconfirm, Space, Table } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { EditOutlined, LockOutlined, PlusOutlined, UnlockOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
 import { useNavigate } from 'react-router';
-import type { ClosingPeriodeType, StatusPeriode } from '@pages/master/closing-periode/interface/ClosingPeriodeInterfaces';
+import type { ClosingPeriodeType } from '@pages/master/closing-periode/interface/ClosingPeriodeInterfaces';
 import useClosingPeriode from '@pages/master/closing-periode/hooks/useClosingPeriode';
 
 const FORMAT_TAMPIL = 'DD-MM-YYYY';
@@ -19,9 +19,6 @@ export default function ClosingPeriodePage() {
     { title: 'Tanggal Akhir', dataIndex: 'endDate', width: 130, align: 'center', render: (value: string) => tgl(value) },
     { title: 'Status', dataIndex: 'status', width: 110, align: 'center',
       render: (status: StatusPeriode) => status === 'closed' ? <Tag color="red">Ditutup</Tag> : <Tag color="green">Terbuka</Tag> },
-    { title: 'Dibuat Oleh', dataIndex: ['User_ClosingPeriods_createdByToUser', 'name'], width: 150, render: (value?: string) => value ?? '-' },
-    { title: 'Diubah Oleh', dataIndex: ['User_ClosingPeriods_updatedByToUser', 'name'], width: 150, render: (value?: string) => value ?? '-' },
-    { title: 'Waktu Perubahan', dataIndex: 'updatedAt', width: 170, align: 'center', render: (value: string) => dayjs(value).format('DD-MM-YYYY HH:mm') },
     { title: 'Aksi', key: 'aksi', width: 260, align: 'center',
       render: (_: unknown, row) => (
         <Space>
