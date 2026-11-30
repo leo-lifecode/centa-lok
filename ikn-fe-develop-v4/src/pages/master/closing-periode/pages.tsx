@@ -2,17 +2,16 @@ import { Button, Card, Popconfirm, Select, Space, Table, Tag } from 'antd';
 import type { TableColumnsType } from 'antd';
 import { EditOutlined, LockOutlined, PlusOutlined, UnlockOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { useNavigate } from 'react-router';
 import type { ClosingPeriodeType, StatusPeriode } from '@pages/master/closing-periode/interface/ClosingPeriodeInterfaces';
-import ClosingPeriodeAdd from '@pages/master/closing-periode/structure/add/ClosingPeriodeAdd';
-import ClosingPeriodeUpdate from '@pages/master/closing-periode/structure/update/ClosingPeriodeUpdate';
 import useClosingPeriode from '@pages/master/closing-periode/hooks/useClosingPeriode';
 
 const FORMAT_TAMPIL = 'DD-MM-YYYY';
 const tgl = (value: string) => dayjs(value.slice(0, 10)).format(FORMAT_TAMPIL);
 
 export default function ClosingPeriodePage() {
-  const { tahun, setTahun, tahunOptions, loading, saving, data, modalOpen, editing,
-    openAdd, openEdit, closeModal, addPeriod, editPeriod, changeStatus } = useClosingPeriode();
+  const navigate = useNavigate();
+  const { tahun, setTahun, tahunOptions, loading, data, changeStatus } = useClosingPeriode();
 
   const columns: TableColumnsType<ClosingPeriodeType> = [
     { title: 'Nama Periode', dataIndex: 'periodName', width: 220 },
@@ -27,7 +26,8 @@ export default function ClosingPeriodePage() {
       render: (_: unknown, row) => (
         <Space>
           <Button icon={<EditOutlined />} disabled={row.status === 'closed'}
-            title={row.status === 'closed' ? 'Buka kembali periode untuk mengubah' : undefined} onClick={() => openEdit(row)}>Ubah</Button>
+            title={row.status === 'closed' ? 'Buka kembali periode untuk mengubah' : undefined}
+            onClick={() => navigate('/closing-periode/edit/' + row.id, { state: { record: row } })}>Ubah</Button>
           {row.status === 'open' ? (
             <Popconfirm title={`Tutup periode "${row.periodName}"?`}
               description="Setelah ditutup, input bertanggal pada periode ini akan ditolak."
@@ -47,18 +47,13 @@ export default function ClosingPeriodePage() {
   ];
 
   return (
-    <>
-      <Card title="Master Periode Tutup Buku" extra={<Space><span>Tahun</span>
-        <Select value={tahun} options={tahunOptions} onChange={setTahun} style={{ width: 110 }} />
-        <Button type="primary" icon={<PlusOutlined />} onClick={openAdd}>Tambah</Button>
-      </Space>} style={{ boxShadow: '0px 2px 5px rgba(0, 0, 0, 0.1)' }}>
-        <Table rowKey="id" loading={loading} columns={columns} dataSource={data} pagination={false}
-          scroll={{ x: 'max-content' }} size="middle"
-          locale={{ emptyText: `Belum ada periode untuk tahun ${tahun}. Klik "Tambah" untuk membuat periode baru.` }} />
-      </Card>
-      <ClosingPeriodeAdd open={modalOpen && !editing} saving={saving} onCancel={closeModal} onSubmit={addPeriod} />
-      <ClosingPeriodeUpdate open={modalOpen && Boolean(editing)} saving={saving} record={editing}
-        onCancel={closeModal} onSubmit={editPeriod} />
-    </>
+    <Card title="Master Periode Tutup Buku" extra={<Space><span>Tahun</span>
+      <Select value={tahun} options={tahunOptions} onChange={setTahun} style={{ width: 110 }} />
+      <Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/closing-periode/add')}>Tambah</Button>
+    </Space>} style={{ boxShadow: '0px 2px 5px rgba(0, 0, 0, 0.1)' }}>
+      <Table rowKey="id" loading={loading} columns={columns} dataSource={data} pagination={false}
+        scroll={{ x: 'max-content' }} size="middle"
+        locale={{ emptyText: `Belum ada periode untuk tahun ${tahun}. Klik "Tambah" untuk membuat periode baru.` }} />
+    </Card>
   );
 }
