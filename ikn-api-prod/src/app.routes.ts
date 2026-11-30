@@ -7,7 +7,6 @@ import { GenerateCodeModule } from './modules/master/generate-code/generate-code
 import { UnitModule } from './modules/master/unit/unit.module';
 import { KategoriModule } from './modules/master/kategori/kategori.module';
 import { SatuanModule } from './modules/master/satuan/satuan.module';
-import { ClosingPeriodsModule } from './modules/master/closing-periods/closing-periods.module';
 import { BarangJadiModule } from './modules/master/barang-jadi/barang-jadi.module';
 import { CustomersModule } from './modules/master/customers/customers.module';
 import { BackblazeModule } from './modules/external/backblaze/backblaze.module';
@@ -93,10 +92,6 @@ export const routes: Routes = [
 			{
 				path: 'satuan',
 				module: SatuanModule,
-			},
-			{
-				path: 'closing-periods',
-				module: ClosingPeriodsModule,
 			},
 			{
 				path: 'barang-jadi',

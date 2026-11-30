@@ -44,3 +44,13 @@ export const updateClosingPeriode = async (
     throw e;
   }
 };
+
+
+export const deleteClosingPeriode = async (id: string): Promise<void> => {
+  try {
+    await api.delete(`${BASE}/${id}`);
+  } catch (e: any) {
+    ThrowError(e);
+    throw e;
+  }
+};
