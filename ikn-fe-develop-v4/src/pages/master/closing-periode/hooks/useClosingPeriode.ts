@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { invalidateClosingPeriode } from '@/hooks/useClosingPeriode';
 import { showNotification } from '@/contexts/services/notificationService';
 import { handleMessageError } from '@/utils/func/func';
 import type { ClosingPeriodeType, StatusPeriode } from '@pages/master/closing-periode/interface/ClosingPeriodeInterfaces';
@@ -24,6 +25,7 @@ export default function useClosingPeriode() {
   const changeStatus = async (row: ClosingPeriodeType, status: StatusPeriode) => {
     try {
       await updateClosingPeriode(row.id, { status });
+      invalidateClosingPeriode();
       showNotification('success', 'Berhasil', status === 'closed' ? 'Periode berhasil ditutup' : 'Periode berhasil dibuka kembali');
       await load();
     } catch (error) {

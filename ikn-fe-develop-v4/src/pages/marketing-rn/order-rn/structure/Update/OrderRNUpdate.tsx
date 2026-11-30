@@ -6,7 +6,6 @@ import {
   Row,
   Col,
   Flex,
-  DatePicker,
   Input,
   Table,
   InputNumber,
@@ -16,6 +15,7 @@ import {
   Tooltip,
 } from 'antd';
 import { useEffect, useState } from 'react';
+import { DatePicker } from '@/components/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import * as OrderPraAxios from '@pages/marketing/order-pra/service/OrderPraAxios';
 import { useNavigate, useParams } from 'react-router';
@@ -534,6 +534,7 @@ export default function OrderRNUpdate() {
               }}
             >
               <DatePicker
+                respectClosing
                 prefix={<Calendar />}
                 style={{ width: '100%' }}
                 placeholder="Tanggal Pesanan"
