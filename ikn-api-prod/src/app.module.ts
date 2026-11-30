@@ -46,6 +46,7 @@ import { CustomersModule } from './modules/master/customers/customers.module';
 import { GenerateCodeModule } from './modules/master/generate-code/generate-code.module';
 import { KategoriModule } from './modules/master/kategori/kategori.module';
 import { SatuanModule } from './modules/master/satuan/satuan.module';
+import { ClosingPeriodsModule } from './modules/master/closing-periods/closing-periods.module';
 import { SupplierModule } from './modules/master/supplier/supplier.module';
 import { TaxMasterModule } from './modules/master/tax/tax.module';
 import { UnitModule } from './modules/master/unit/unit.module';
@@ -71,6 +72,7 @@ import { ResponseInterceptor } from './shared/response/response.interceptor';
 		UnitModule,
 		KategoriModule,
 		SatuanModule,
+		ClosingPeriodsModule,
 		BarangJadiModule,
 		BackblazeModule,
 		CustomersModule,

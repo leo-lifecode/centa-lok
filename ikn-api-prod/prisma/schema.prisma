@@ -52,6 +52,8 @@ model User {
   unit                     MasterUnit                 @relation(fields: [unitId], references: [id])
   ServiceLog               ServiceLog[]
   roles                    UserRole[]
+  ClosingPeriodsCreated    ClosingPeriods[]           @relation("ClosingPeriods_createdByToUser")
+  ClosingPeriodsUpdated    ClosingPeriods[]           @relation("ClosingPeriods_updatedByToUser")
 }
 
 model ServiceLog {
@@ -1680,4 +1682,26 @@ enum SuggestionStatus {
   PENDING
   APPLIED
   DISMISSED
+}
+
+enum ClosingPeriodStatus {
+  open
+  closed
+}
+
+model ClosingPeriods {
+  id                                  String              @id(map: "closing_periods_pkey") @default(dbgenerated("(gen_random_uuid())::character varying")) @db.VarChar(36)
+  periodName                          String              @db.VarChar(255)
+  startDate                           DateTime            @db.Date
+  endDate                             DateTime            @db.Date
+  status                              ClosingPeriodStatus
+  createdBy                           String              @db.VarChar(36)
+  updatedBy                           String?             @db.VarChar(36)
+  createdAt                           DateTime            @default(now())
+  updatedAt                           DateTime
+  User_ClosingPeriods_createdByToUser User                @relation("ClosingPeriods_createdByToUser", fields: [createdBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_closing_period_creator")
+  User_ClosingPeriods_updatedByToUser User?               @relation("ClosingPeriods_updatedByToUser", fields: [updatedBy], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_closing_period_updater")
+
+  @@index([startDate, endDate], map: "idx_closing_period_dates")
+  @@index([status], map: "idx_closing_period_status")
 }
