@@ -7,9 +7,8 @@ import { Request } from 'express';
 import { CreateRawMaterialIssueDto } from './dto/create-raw-material-issue.dto';
 import { CreateRawMaterialDto } from './dto/create-raw-material.dto';
 import { GetMaterialDto } from './dto/get-raw-material.dto';
-import { UpdateRawMaterialIssueDto } from './dto/update-raw-material.dto';
+import { UpdateRawMaterialDto, UpdateRawMaterialIssueDto } from './dto/update-raw-material.dto';
 import { RawMaterialService } from './raw-material.service';
-import { UpdateRawMaterialDto } from './dto/update-raw-material.dto';
 
 @Controller({ version: '1' })
 @UseGuards(AuthGuard('jwt'))
@@ -132,20 +131,14 @@ export class RawMaterialController {
 		return this.rawMaterialService.revertReceipt(id, decoded, { glAlreadyReverted: true });
 	}
 
-
 	@Patch(':id')
 	@ApiBearerAuth()
 	@ApiOperation({ summary: 'Update Penerimaan Barang Mentah' })
 	@ApiBody({ type: UpdateRawMaterialDto })
-	updateReceipt(
-		@Req() req: Request,
-		@Param('id') id: string,
-		@Body() dto: UpdateRawMaterialDto,
-	) {
+	updateReceipt(@Req() req: Request, @Param('id') id: string, @Body() dto: UpdateRawMaterialDto) {
 		const decoded = this.helperGlobal.decodeJwt(req);
 		return this.rawMaterialService.updateReceipt(id, dto, decoded);
 	}
-
 
 	@Get(':id')
 	@ApiBearerAuth()

@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
-import { HelperGlobal } from '@src/common/utils/helper/helper';
-import { ClosingPeriodsController } from './closing-periods.controller';
+
 import { ClosingPeriodsService } from './closing-periods.service';
+import { ClosingPeriodsController } from './closing-periods.controller';
 
 @Module({
 	controllers: [ClosingPeriodsController],
-	providers: [HelperGlobal, ClosingPeriodsService],
+	providers: [ClosingPeriodsService],
+	exports: [ClosingPeriodsService],
 })
 export class ClosingPeriodsModule {}

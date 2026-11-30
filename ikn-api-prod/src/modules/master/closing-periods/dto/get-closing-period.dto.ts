@@ -4,29 +4,48 @@ import * as Transformers from 'class-transformer';
 import * as Validators from 'class-validator';
 
 export class GetClosingPeriodDto {
-	@Validators.IsOptional()
+	@ApiPropertyOptional({ default: 1 })
 	@Transformers.Type(() => Number)
-	@Validators.IsNumber()
+	@Validators.IsOptional()
+	@Validators.IsInt()
 	page?: number = 1;
 
-	@Validators.IsOptional()
+	@ApiPropertyOptional({ default: 10 })
 	@Transformers.Type(() => Number)
-	@Validators.IsNumber()
+	@Validators.IsOptional()
+	@Validators.IsInt()
 	limit?: number = 10;
 
-	@ApiPropertyOptional({ description: 'Cari nama periode' })
+	@ApiPropertyOptional()
 	@Validators.IsOptional()
 	@Validators.IsString()
 	periodName?: string;
 
 	@ApiPropertyOptional({ enum: ClosingPeriodStatus })
 	@Validators.IsOptional()
-	@Validators.IsEnum(ClosingPeriodStatus, { message: 'status harus open atau closed' })
+	@Validators.IsEnum(ClosingPeriodStatus)
 	status?: ClosingPeriodStatus;
 
-	@ApiPropertyOptional({ description: 'Tahun (periode yang beririsan dengan tahun ini)', example: 2026 })
+	@ApiPropertyOptional()
 	@Validators.IsOptional()
-	@Transformers.Type(() => Number)
-	@Validators.IsNumber()
-	year?: number;
+	@Validators.IsDateString()
+	startDate?: string;
+
+	@ApiPropertyOptional()
+	@Validators.IsOptional()
+	@Validators.IsDateString()
+	endDate?: string;
+
+	@ApiPropertyOptional({
+		enum: ['periodName', 'startDate', 'endDate', 'createdAt'],
+		default: 'createdAt',
+	})
+	@Validators.IsOptional()
+	@Validators.IsIn(['periodName', 'startDate', 'endDate', 'createdAt'])
+	sortBy?: string = 'createdAt';
+
+	@ApiPropertyOptional({ enum: ['asc', 'desc'], default: 'desc' })
+	@Validators.IsOptional()
+	@Validators.IsIn(['asc', 'desc'])
+	sortOrder?: 'asc' | 'desc' = 'desc';
 }

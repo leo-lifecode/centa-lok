@@ -1,13 +1,13 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, Req } from '@nestjs/common';
-import { JurnalEntryService } from './jurnal-entry.service';
-import { CreateJurnalEntryDto } from './dto/create-jurnal-entry.dto';
-import { SetModuleName } from '@src/shared/guards/module-name.guard';
-import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { GetJurnalEntryDto, GetJurnalEntryHeaderDto } from './dto/get-jurnal-entry.dto';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { Request } from 'express';
+import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { HelperGlobal } from '@src/common/utils/helper/helper';
+import { SetModuleName } from '@src/shared/guards/module-name.guard';
+import { Request } from 'express';
+import { CreateJurnalEntryDto } from './dto/create-jurnal-entry.dto';
+import { GetJurnalEntryDto, GetJurnalEntryHeaderDto } from './dto/get-jurnal-entry.dto';
 import { UpdateteJurnalEntryDto } from './dto/update-jurnal-entry.dto';
+import { JurnalEntryService } from './jurnal-entry.service';
 
 @Controller({ version: '1' })
 @SetModuleName('jurnal-entry')
@@ -16,7 +16,7 @@ import { UpdateteJurnalEntryDto } from './dto/update-jurnal-entry.dto';
 export class JurnalEntryController {
 	constructor(
 		private readonly helperGlobal: HelperGlobal,
-		private readonly jurnalEntryService: JurnalEntryService
+		private readonly jurnalEntryService: JurnalEntryService,
 	) {}
 
 	@Post()

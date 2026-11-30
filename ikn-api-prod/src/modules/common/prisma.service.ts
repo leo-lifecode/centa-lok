@@ -1,10 +1,5 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { Prisma, PrismaClient } from '@prisma/client';
-
-// Model yang punya kolom deletedAt (soft delete). Model lain (mis. ClosingPeriods) tidak boleh difilter deletedAt.
-const MODELS_WITH_DELETED_AT = new Set(
-	Prisma.dmmf.datamodel.models.filter((model) => model.fields.some((field) => field.name === 'deletedAt')).map((model) => model.name)
-);
+import { PrismaClient } from '@prisma/client';
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
@@ -17,9 +12,9 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 			params.args = params.args || {};
 
 			if (
-				params.model &&
-				MODELS_WITH_DELETED_AT.has(params.model) &&
-				(params.action === 'findMany' || params.action === 'findFirst' || params.action === 'findUnique')
+				(params.model && params.action === 'findMany') ||
+				params.action === 'findFirst' ||
+				params.action === 'findUnique'
 			) {
 				// Ensure params.args.where is initialized as an object
 				params.args.where = params.args.where || {};
