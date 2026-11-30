@@ -31,6 +31,7 @@ import AlertCustome from '@/components/atoms/AlertCustome/AlertCustome';
 import { showNotification } from '@/contexts/services/notificationService';
 import { handleMessageError } from '@/utils/func/func';
 import { useAccess } from '@/contexts/AccessContext';
+import { useClosingPeriode } from '@/hooks/useClosingPeriode';
 // Extend dayjs dengan plugin
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -100,6 +101,7 @@ interface InvoicePageRNProps {
 }
 
 export default function InvoicePageRN({ isFinance = false }: InvoicePageRNProps) {
+  const { isDateClosed } = useClosingPeriode();
   const navigate = useNavigate();
   const { access } = useAccess();
   const [searchText, setSearchText] = useState('');
@@ -363,7 +365,7 @@ export default function InvoicePageRN({ isFinance = false }: InvoicePageRNProps)
       width: 200,
       fixed: 'right',
       align: 'center',
-      render: (id: string) => (
+      render: (id: string, record: any) => (
         <Space>
           <ButtonDetailGroup
             disabled={!hasAccessButton(acc, '/invoice-rn', 'view')}
@@ -373,11 +375,11 @@ export default function InvoicePageRN({ isFinance = false }: InvoicePageRNProps)
             title="Apakah Anda yakin ingin menghapus data ini?"
             okText="Ya"
             cancelText="Batal"
-            disabled={isFinance || !hasAccessButton(acc, '/invoice-rn', 'delete')}
+            disabled={isFinance || isDateClosed(record?.invoiceDate) || !hasAccessButton(acc, '/invoice-rn', 'delete')}
             onConfirm={() => handleDelete(id)} // Fungsi delete
           >
             <Button
-              disabled={isFinance || !hasAccessButton(acc, '/invoice-rn', 'delete')}
+              disabled={isFinance || isDateClosed(record?.invoiceDate) || !hasAccessButton(acc, '/invoice-rn', 'delete')}
               type="primary"
               danger
               icon={<DeleteOutlined />}

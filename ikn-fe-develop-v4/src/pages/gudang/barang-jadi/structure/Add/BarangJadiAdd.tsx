@@ -1,18 +1,6 @@
 import { Calendar, FilePdf, Plus, TagChevron, User } from '@phosphor-icons/react';
-import {
-  Card,
-  Button,
-  Form,
-  Row,
-  Col,
-  Flex,
-  Select,
-  DatePicker,
-  Input,
-  Table,
-  Space,
-  Popconfirm,
-} from 'antd';
+import { Card, Button, Form, Row, Col, Flex, Select, Input, Table, Space, Popconfirm } from 'antd';
+import { DatePicker } from '@/components/ui';
 import { useState } from 'react';
 import * as BarangJadiAxios from '@pages/gudang/barang-jadi/service/BarangJadiAxios';
 import { useNavigate } from 'react-router';
@@ -302,7 +290,7 @@ export default function BarangJadiAdd() {
                 };
               }}
             >
-              <DatePicker
+              <DatePicker respectClosing
                 prefix={<Calendar />}
                 style={{ width: '100%' }}
                 placeholder="Tanggal Penerimaan"

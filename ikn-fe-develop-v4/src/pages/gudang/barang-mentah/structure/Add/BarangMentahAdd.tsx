@@ -7,22 +7,8 @@ import {
   TagChevron,
   Warehouse,
 } from '@phosphor-icons/react';
-import {
-  Card,
-  Button,
-  Form,
-  Row,
-  Col,
-  Flex,
-  DatePicker,
-  Input,
-  Table,
-  Tooltip,
-  Select,
-  Space,
-  Popconfirm,
-  Checkbox,
-} from 'antd';
+import { Card, Button, Form, Row, Col, Flex, Input, Table, Tooltip, Select, Space, Popconfirm, Checkbox } from 'antd';
+import { DatePicker } from '@/components/ui';
 import { useEffect, useState } from 'react';
 import * as BarangMentahAxios from '@pages/gudang/barang-mentah/service/BarangMentahAxios';
 import { useNavigate } from 'react-router';
@@ -420,7 +406,7 @@ export default function BarangMentahAdd() {
                 };
               }}
             >
-              <DatePicker
+              <DatePicker respectClosing
                 prefix={<Calendar />}
                 style={{ width: '100%' }}
                 placeholder="Tanggal Penerimaan"

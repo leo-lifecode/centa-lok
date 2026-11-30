@@ -1,17 +1,6 @@
 import { ArrowLeft, FilePdf, Plus } from '@phosphor-icons/react';
-import {
-  Card,
-  Button,
-  Form,
-  Row,
-  Col,
-  message,
-  Flex,
-  Select,
-  DatePicker,
-  Input,
-  Table,
-} from 'antd';
+import { Card, Button, Form, Row, Col, message, Flex, Select, Input, Table } from 'antd';
+import { DatePicker } from '@/components/ui';
 import { useEffect, useState } from 'react';
 import * as OrderPraAxios from '@pages/marketing/order-pra/service/OrderPraAxios';
 import { useNavigate, useParams } from 'react-router';
@@ -268,7 +257,7 @@ export default function InvoiceUpdateRN() {
                 };
               }}
             >
-              <DatePicker
+              <DatePicker respectClosing
                 format={'YYYY-MM-DD'}
                 style={{ width: '100%' }}
                 placeholder="Tanggal Order"

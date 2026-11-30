@@ -22,12 +22,14 @@ import { useAccess } from '@/contexts/AccessContext';
 import { useAppNavigate } from '@/hooks/React/useAppNavigate';
 import { useEffect } from '@/hooks/React/useEffect';
 import { Button, Card } from '@/components/ui';
+import { useClosingPeriode } from '@/hooks/useClosingPeriode';
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
 type DataIndex = keyof OrderPraInterfaces.PurchaseOrderData;
 
 export default function OrderPraPage() {
+  const { isDateClosed } = useClosingPeriode();
   const navigate = useAppNavigate();
   const [searchText, setSearchText] = useState<string>('');
   const [idDelete, setIdDelete] = useState<string>('');
@@ -312,18 +314,18 @@ export default function OrderPraPage() {
             onClick={() => handleDetail(record.id)}
           />
           <ButtonEditGroup
-            disabled={!hasAccessButton(acc, '/po-order-pra', 'edit')}
+            disabled={isDateClosed(record?.date) || !hasAccessButton(acc, '/po-order-pra', 'edit')}
             onClick={() => handleEdit(record.id)}
           />
           <Popconfirm
             title="Apakah Anda yakin ingin menghapus data ini?"
             okText="Ya"
             cancelText="Batal"
-            disabled={!hasAccessButton(acc, '/po-order-pra', 'delete')}
+            disabled={isDateClosed(record?.date) || !hasAccessButton(acc, '/po-order-pra', 'delete')}
             onConfirm={() => handleDelete(record.id)} // Fungsi delete
           >
             <Button
-              disabled={!hasAccessButton(acc, '/po-order-pra', 'delete')}
+              disabled={isDateClosed(record?.date) || !hasAccessButton(acc, '/po-order-pra', 'delete')}
               type="primary"
               danger
               icon={<DeleteOutlined />}

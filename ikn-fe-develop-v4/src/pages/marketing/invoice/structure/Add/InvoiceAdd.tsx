@@ -8,23 +8,8 @@ import {
   User,
   Plus,
 } from '@phosphor-icons/react';
-import {
-  Card,
-  Button,
-  Form,
-  Row,
-  Col,
-  Flex,
-  Select,
-  DatePicker,
-  Input,
-  Table,
-  Tooltip,
-  InputNumber,
-  message,
-  Tag,
-  Divider,
-} from 'antd';
+import { Card, Button, Form, Row, Col, Flex, Select, Input, Table, Tooltip, InputNumber, message, Tag, Divider } from 'antd';
+import { DatePicker } from '@/components/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { showNotification } from '@/contexts/services/notificationService';
 import * as InvoiceAxios from '@pages/marketing/invoice/service/InvoiceAxios';
@@ -708,7 +693,7 @@ export default function InvoiceAdd() {
                 value: value ? dayjs(value, 'YYYY-MM-DD') : undefined,
               })}
             >
-              <DatePicker
+              <DatePicker respectClosing
                 prefix={<Calculator />}
                 disabled={!form.getFieldValue('purchaseOrderId') || isExistingInvoice}
                 style={{

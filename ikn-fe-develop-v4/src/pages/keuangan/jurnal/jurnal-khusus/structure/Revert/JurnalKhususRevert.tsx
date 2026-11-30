@@ -1,18 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Card,
-  Table,
-  Input,
-  InputNumber,
-  Form,
-  Space,
-  Select,
-  Row,
-  Col,
-  DatePicker,
-  Flex,
-  Button,
-} from 'antd';
+import { Card, Table, Input, InputNumber, Form, Space, Select, Row, Col, Flex, Button } from 'antd';
+import { DatePicker } from '@/components/ui';
 import { useNavigate, useParams } from 'react-router';
 import * as JurnalKhususAxios from '@pages/keuangan/jurnal/jurnal-khusus/service/JurnalKhususAxios';
 import Buttonback from '@/components/atoms/button/buttonBack';
@@ -277,7 +265,7 @@ const JurnalKhususRevert: React.FC = () => {
               name="date"
               initialValue={dayjs()}
             >
-              <DatePicker style={{ width: '100%' }} format="YYYY-MM-DD" />
+              <DatePicker respectClosing style={{ width: '100%' }} format="YYYY-MM-DD" />
             </Form.Item>
 
             <Form.Item label="Keterangan" name="description">

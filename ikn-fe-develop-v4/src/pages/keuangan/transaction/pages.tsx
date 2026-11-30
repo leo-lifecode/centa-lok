@@ -30,6 +30,7 @@ import { showNotification } from '@/contexts/services/notificationService';
 import { useAccess } from '@/contexts/AccessContext';
 import { DynamicModal, useDynamicModal } from '@/components/DynamicModal';
 import axios from 'axios';
+import { useClosingPeriode } from '@/hooks/useClosingPeriode';
 // Extend dayjs dengan plugin
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -115,6 +116,7 @@ const renderInput = (
 };
 
 export default function TransactionPage() {
+  const { isDateClosed } = useClosingPeriode();
   const navigate = useNavigate();
 
   const { access, user } = useAccess();
@@ -444,7 +446,7 @@ export default function TransactionPage() {
             {/* EDIT */}
             <ButtonEditGroup
               disabled={
-                !recordId || !hasAccessButton(acc, '/transaction', 'edit') || isActionDisabled
+                !recordId || isDateClosed(record?.date) || !hasAccessButton(acc, '/transaction', 'edit') || isActionDisabled
               }
               onClick={() => {
                 if (recordId && !isActionDisabled) handleEdit(recordId);
@@ -462,7 +464,7 @@ export default function TransactionPage() {
             >
               <Button
                 disabled={
-                  !recordId || !hasAccessButton(acc, '/transaction', 'delete') || isActionDisabled
+                  !recordId || isDateClosed(record?.date) || !hasAccessButton(acc, '/transaction', 'delete') || isActionDisabled
                 }
                 type="primary"
                 danger

@@ -1,19 +1,7 @@
 import { Calendar, CheckCircle, Note, TagChevron, Truck, User } from '@phosphor-icons/react';
 
-import {
-  Button,
-  Card,
-  Col,
-  DatePicker,
-  Divider,
-  Flex,
-  Form,
-  Input,
-  InputNumber,
-  Row,
-  Table,
-  Tooltip,
-} from 'antd';
+import { Button, Card, Col, Divider, Flex, Form, Input, InputNumber, Row, Table, Tooltip } from 'antd';
+import { DatePicker } from '@/components/ui';
 
 import { useEffect, useState } from 'react';
 import type { TableColumnsType } from 'antd';
@@ -501,7 +489,7 @@ export default function InvoiceEdit() {
                   },
                 ]}
               >
-                <DatePicker
+                <DatePicker respectClosing
                   style={{
                     width: '100%',
                   }}

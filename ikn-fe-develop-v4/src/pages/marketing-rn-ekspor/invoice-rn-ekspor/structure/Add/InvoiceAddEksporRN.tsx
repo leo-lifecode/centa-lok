@@ -1,18 +1,6 @@
 import { Calculator, FilePdf, Note, TagChevron, User } from '@phosphor-icons/react';
-import {
-  Card,
-  Form,
-  Row,
-  Col,
-  Flex,
-  Select,
-  DatePicker,
-  Input,
-  InputNumber,
-  Upload,
-  Button,
-  Tooltip,
-} from 'antd';
+import { Card, Form, Row, Col, Flex, Select, Input, InputNumber, Upload, Button, Tooltip } from 'antd';
+import { DatePicker } from '@/components/ui';
 import { useEffect, useState } from 'react';
 import * as InvoiceEksporRNAxios from '@pages/marketing-rn-ekspor/invoice-rn-ekspor/service/InvoiceEksporRNAxios';
 import { useNavigate } from 'react-router';
@@ -250,7 +238,7 @@ export default function InvoiceAddEksporRN() {
                     };
                   }}
                 >
-                  <DatePicker
+                  <DatePicker respectClosing
                     prefix={<Calculator />}
                     style={{ width: '100%' }}
                     placeholder="Tanggal invoice"

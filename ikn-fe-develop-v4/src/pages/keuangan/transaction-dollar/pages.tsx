@@ -20,12 +20,14 @@ import * as TransactionInterfaces from '@pages/keuangan/transaction/interface/Tr
 import { showNotification } from '@/contexts/services/notificationService';
 import RenderInput from './structure/Components/RenderInput';
 import { useAccess } from '@/contexts/AccessContext';
+import { useClosingPeriode } from '@/hooks/useClosingPeriode';
 // Extend dayjs dengan plugin
 dayjs.extend(utc);
 dayjs.extend(timezone);
 type DataIndex = keyof TransactionInterfaces.TransactionType;
 
 export default function TransactionDollarPage() {
+  const { isDateClosed } = useClosingPeriode();
   const navigate = useNavigate();
   const { access, user } = useAccess();
 
@@ -343,7 +345,7 @@ export default function TransactionDollarPage() {
             <ButtonEditGroup
               disabled={
                 !recordId ||
-                !hasAccessButton(acc, '/transaction-dollar', 'edit') ||
+                isDateClosed(record?.date) || !hasAccessButton(acc, '/transaction-dollar', 'edit') ||
                 isActionDisabled
               }
               onClick={() => {
@@ -363,7 +365,7 @@ export default function TransactionDollarPage() {
               <Button
                 disabled={
                   !recordId ||
-                  !hasAccessButton(acc, '/transaction-dollar', 'delete') ||
+                  isDateClosed(record?.date) || !hasAccessButton(acc, '/transaction-dollar', 'delete') ||
                   isActionDisabled
                 }
                 type="primary"

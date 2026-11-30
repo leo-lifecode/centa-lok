@@ -1,20 +1,6 @@
 import { CalendarMinus, MapPin, TagChevron, Unite } from '@phosphor-icons/react';
-import {
-  Card,
-  Button,
-  Checkbox,
-  Form,
-  Row,
-  Col,
-  Flex,
-  DatePicker,
-  Input,
-  Tooltip,
-  InputNumber,
-  Select,
-  Space,
-  Table,
-} from 'antd';
+import { Card, Button, Checkbox, Form, Row, Col, Flex, Input, Tooltip, InputNumber, Select, Space, Table } from 'antd';
+import { DatePicker } from '@/components/ui';
 import { useEffect, useMemo, useState } from 'react';
 import * as TransactionOutAxiosMaterial from '@pages/keuangan/transactionOutRawMaterial/service/TransactionOutAxios';
 import { useNavigate, useParams } from 'react-router';
@@ -623,7 +609,7 @@ export default function TransactionOutUpdateRawMaterial() {
                   value: value ? dayjs(value, 'YYYY-MM-DD') : undefined,
                 })}
               >
-                <DatePicker
+                <DatePicker respectClosing
                   style={{ width: '100%' }}
                   prefix={<CalendarMinus />}
                   format="YYYY-MM-DD"

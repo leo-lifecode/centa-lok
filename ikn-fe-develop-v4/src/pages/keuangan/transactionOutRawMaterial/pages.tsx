@@ -27,6 +27,7 @@ import { useAccess } from '@/contexts/AccessContext';
 import { DeleteOutlined } from '@ant-design/icons';
 import { DynamicModal, useDynamicModal } from '@/components/DynamicModal';
 import axios from 'axios';
+import { useClosingPeriode } from '@/hooks/useClosingPeriode';
 dayjs.extend(utc);
 dayjs.extend(timezone);
 interface DataType {
@@ -50,6 +51,7 @@ interface DataType {
 type DataIndex = keyof DataType;
 
 export default function TransactionOutRawMaterialPage() {
+  const { isDateClosed } = useClosingPeriode();
   const navigate = useNavigate();
   const location = useLocation();
   const { access, user } = useAccess();
@@ -359,7 +361,7 @@ export default function TransactionOutRawMaterialPage() {
 
             <ButtonEditGroup
               disabled={
-                !hasAccessButton(acc, '/transaction-out-raw-material', 'edit') || isActionDisabled
+                isDateClosed(record?.date) || !hasAccessButton(acc, '/transaction-out-raw-material', 'edit') || isActionDisabled
               }
               onClick={() => handleEdit(record.id)}
             />
@@ -372,7 +374,7 @@ export default function TransactionOutRawMaterialPage() {
             >
               <Button
                 disabled={
-                  !hasAccessButton(acc, '/transaction-out-raw-material', 'delete') ||
+                  isDateClosed(record?.date) || !hasAccessButton(acc, '/transaction-out-raw-material', 'delete') ||
                   isActionDisabled
                 }
                 type="primary"

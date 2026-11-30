@@ -1,20 +1,6 @@
 import { CalendarMinus, FilePdf, TagChevron, Unite } from '@phosphor-icons/react';
-import {
-  Card,
-  Button,
-  Form,
-  Row,
-  Col,
-  Flex,
-  DatePicker,
-  Input,
-  Table,
-  Tooltip,
-  InputNumber,
-  Select,
-  Space,
-  Checkbox,
-} from 'antd';
+import { Card, Button, Form, Row, Col, Flex, Input, Table, Tooltip, InputNumber, Select, Space, Checkbox } from 'antd';
+import { DatePicker } from '@/components/ui';
 import { useEffect, useMemo, useState } from 'react';
 import * as TransactionAxios from '@pages/keuangan/transaction/service/TransactionAxios';
 import { useNavigate, useParams } from 'react-router';
@@ -571,7 +557,7 @@ export default function TransactionUpdate() {
                     };
                   }}
                 >
-                  <DatePicker
+                  <DatePicker respectClosing
                     prefix={<CalendarMinus />}
                     style={{ width: '100%' }}
                     placeholder="Tanggal Masuk"

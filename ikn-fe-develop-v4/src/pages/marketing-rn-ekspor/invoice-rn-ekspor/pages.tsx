@@ -21,6 +21,7 @@ import * as InvoiceEksporRNAxios from '@pages/marketing-rn-ekspor/invoice-rn-eks
 import { showNotification } from '@/contexts/services/notificationService';
 import RenderInput from '@pages/marketing-rn-ekspor/invoice-rn-ekspor/structure/Components/RenderInput';
 import { useAccess } from '@/contexts/AccessContext';
+import { useClosingPeriode } from '@/hooks/useClosingPeriode';
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
@@ -30,6 +31,7 @@ interface InvoicePageProps {
 }
 
 export default function InvoicePageEksporRN({ isFinance = false }: InvoicePageProps) {
+  const { isDateClosed } = useClosingPeriode();
   const navigate = useNavigate();
   const { access } = useAccess();
   const [searchText, setSearchText] = useState('');
@@ -290,14 +292,14 @@ export default function InvoicePageEksporRN({ isFinance = false }: InvoicePagePr
       width: 200,
       fixed: 'right',
       align: 'center',
-      render: (id: string) => (
+      render: (id: string, record: any) => (
         <Space>
           <ButtonDetailGroup
             disabled={!hasAccessButton(acc, '/invoice-rn-ekspor', 'view')}
             onClick={() => handleDetail(id)}
           />
           <ButtonEditGroup
-            disabled={isFinance || !hasAccessButton(acc, '/invoice-rn-ekspor', 'edit')}
+            disabled={isFinance || isDateClosed(record?.date) || !hasAccessButton(acc, '/invoice-rn-ekspor', 'edit')}
             onClick={() => handleEdit(id)}
           />
           <Popconfirm
@@ -308,7 +310,7 @@ export default function InvoicePageEksporRN({ isFinance = false }: InvoicePagePr
             onConfirm={() => handleDelete(id)} // Fungsi delete
           >
             <Button
-              disabled={isFinance || !hasAccessButton(acc, '/invoice-rn-ekspor', 'delete')}
+              disabled={isFinance || isDateClosed(record?.date) || !hasAccessButton(acc, '/invoice-rn-ekspor', 'delete')}
               type="primary"
               danger
               icon={<DeleteOutlined />}

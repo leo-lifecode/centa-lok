@@ -1,18 +1,6 @@
 import { Calendar, FilePdf, Plus, TagChevron, User } from '@phosphor-icons/react';
-import {
-  Card,
-  Button,
-  Form,
-  Row,
-  Col,
-  Flex,
-  Select,
-  DatePicker,
-  Input,
-  Table,
-  Space,
-  Popconfirm,
-} from 'antd';
+import { Card, Button, Form, Row, Col, Flex, Select, Input, Table, Space, Popconfirm } from 'antd';
+import { DatePicker } from '@/components/ui';
 import { useState } from 'react';
 import dayjs from 'dayjs';
 import { DeleteOutlined } from '@ant-design/icons';
@@ -243,7 +231,7 @@ export default function BarangJadiIssueAdd() {
                 value: value ? dayjs(value, 'YYYY-MM-DD') : undefined,
               })}
             >
-              <DatePicker
+              <DatePicker respectClosing
                 prefix={<Calendar />}
                 style={{ width: '100%' }}
                 placeholder="Tanggal Pengeluaran"

@@ -519,7 +519,7 @@ export default function OrderPraAdd() {
                 };
               }}
             >
-              <DatePicker
+              <DatePicker respectClosing
                 prefix={<Calendar />}
                 style={{ width: '100%' }}
                 placeholder="Tanggal Order"

@@ -21,6 +21,7 @@ import { useDropInvoice, useInvoice } from './hooks/useInvoice';
 import { handleMessageError } from '@/utils/func/func';
 import AlertCustome from '@/components/atoms/AlertCustome/AlertCustome';
 import { useAccess } from '@/contexts/AccessContext';
+import { useClosingPeriode } from '@/hooks/useClosingPeriode';
 
 // Extend dayjs dengan plugin
 dayjs.extend(utc);
@@ -36,6 +37,7 @@ type DataIndex =
   | 'franco';
 
 export default function InvoicePage() {
+  const { isDateClosed } = useClosingPeriode();
   const navigate = useAppNavigate();
   const { access } = useAccess();
   const [searchText, setSearchText] = useState('');
@@ -342,7 +344,7 @@ export default function InvoicePage() {
       width: 200,
       fixed: 'right',
       align: 'center',
-      render: (id: string) => (
+      render: (id: string, record: any) => (
         <Space>
           <ButtonDetailGroup
             disabled={!hasAccessButton(acc, '/invoice', 'view')}
@@ -350,7 +352,7 @@ export default function InvoicePage() {
           />
 
           <ButtonEditGroup
-            disabled={!hasAccessButton(acc, '/invoice', 'edit')}
+            disabled={isDateClosed(record?.invoiceDate) || !hasAccessButton(acc, '/invoice', 'edit')}
             onClick={() => handleEdit(id)}
           />
 

@@ -1,21 +1,6 @@
 import { Eye, FilePdf, Note, Plus, TagChevron, Truck } from '@phosphor-icons/react';
-import {
-  Card,
-  Button,
-  Form,
-  Row,
-  Col,
-  Flex,
-  Select,
-  DatePicker,
-  Input,
-  Table,
-  Upload,
-  InputNumber,
-  Space,
-  Popconfirm,
-  Tooltip,
-} from 'antd';
+import { Card, Button, Form, Row, Col, Flex, Select, Input, Table, Upload, InputNumber, Space, Popconfirm, Tooltip } from 'antd';
+import { DatePicker } from '@/components/ui';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import * as globalHelpers from '@/utils/helper';
@@ -571,7 +556,7 @@ export default function OrderEksporRNUpdate() {
                 };
               }}
             >
-              <DatePicker
+              <DatePicker respectClosing
                 format={'YYYY-MM-DD'}
                 style={{ width: '100%', borderRadius: 8 }}
                 placeholder="Tanggal Order"

@@ -1,19 +1,6 @@
 import { Calendar, FilePdf, Plus, TagChevron, User } from '@phosphor-icons/react';
-import {
-  Card,
-  Button,
-  Form,
-  Row,
-  Col,
-  Flex,
-  Select,
-  DatePicker,
-  Input,
-  Table,
-  Space,
-  Popconfirm,
-  Spin,
-} from 'antd';
+import { Card, Button, Form, Row, Col, Flex, Select, Input, Table, Space, Popconfirm, Spin } from 'antd';
+import { DatePicker } from '@/components/ui';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import dayjs, { type Dayjs } from 'dayjs';
@@ -461,7 +448,7 @@ export default function BarangJadiUpdate() {
                   value: value ? dayjs(value, 'YYYY-MM-DD') : null,
                 })}
               >
-                <DatePicker
+                <DatePicker respectClosing
                   prefix={<Calendar />}
                   style={{ width: '100%' }}
                   placeholder="Tanggal Penerimaan"

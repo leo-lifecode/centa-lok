@@ -21,6 +21,7 @@ import { showNotification } from '@/contexts/services/notificationService';
 import { useAccess } from '@/contexts/AccessContext';
 import { DynamicModal, useDynamicModal } from '@/components/DynamicModal';
 import axios from 'axios';
+import { useClosingPeriode } from '@/hooks/useClosingPeriode';
 dayjs.extend(utc);
 dayjs.extend(timezone);
 interface DataType {
@@ -43,6 +44,7 @@ interface DataType {
 }
 type DataIndex = keyof DataType;
 export default function TransactionOutPage() {
+  const { isDateClosed } = useClosingPeriode();
   const navigate = useNavigate();
   const { access, user } = useAccess();
 
@@ -341,7 +343,7 @@ export default function TransactionOutPage() {
 
             {/* EDIT */}
             <ButtonEditGroup
-              disabled={!hasAccessButton(acc, '/transaction-out', 'edit') || isActionDisabled}
+              disabled={isDateClosed(record?.date) || !hasAccessButton(acc, '/transaction-out', 'edit') || isActionDisabled}
               onClick={() => handleEdit(record.id)}
             />
 
@@ -353,7 +355,7 @@ export default function TransactionOutPage() {
               onConfirm={() => handleDelete(record.id)}
             >
               <Button
-                disabled={!hasAccessButton(acc, '/transaction-out', 'delete') || isActionDisabled}
+                disabled={isDateClosed(record?.date) || !hasAccessButton(acc, '/transaction-out', 'delete') || isActionDisabled}
                 type="primary"
                 danger
                 icon={<DeleteOutlined />}

@@ -1,24 +1,7 @@
 import { Calendar, CreditCard, FileText, Plus, Receipt, TagChevron } from '@phosphor-icons/react';
 
-import {
-  Alert,
-  Button,
-  Card,
-  Checkbox,
-  Col,
-  DatePicker,
-  Flex,
-  Form,
-  Input,
-  InputNumber,
-  Popconfirm,
-  Row,
-  Select,
-  Space,
-  Spin,
-  Table,
-  Tooltip,
-} from 'antd';
+import { Alert, Button, Card, Checkbox, Col, Flex, Form, Input, InputNumber, Popconfirm, Row, Select, Space, Spin, Table, Tooltip } from 'antd';
+import { DatePicker } from '@/components/ui';
 
 import { DeleteOutlined, SearchOutlined } from '@ant-design/icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -606,7 +589,7 @@ export default function BarangMentahUpdate() {
                 value: value ? dayjs(value) : undefined,
               })}
             >
-              <DatePicker
+              <DatePicker respectClosing
                 prefix={<Calendar />}
                 format="YYYY-MM-DD"
                 style={{ width: '100%' }}

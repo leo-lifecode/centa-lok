@@ -22,12 +22,14 @@ import * as OrderPraInterfaces from '@pages/marketing/order-pra/interface/OrderP
 import { showNotification } from '@/contexts/services/notificationService';
 import RenderInput from './structure/Components/RenderInput';
 import { useAccess } from '@/contexts/AccessContext';
+import { useClosingPeriode } from '@/hooks/useClosingPeriode';
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
 type DataIndex = keyof OrderPraInterfaces.PurchaseOrderData;
 
 export default function OrderEksporRNPage() {
+  const { isDateClosed } = useClosingPeriode();
   const navigate = useNavigate();
   const { access } = useAccess();
   const [searchText, setSearchText] = useState('');
@@ -316,7 +318,7 @@ export default function OrderEksporRNPage() {
             onClick={() => handleDetail(record.id)}
           />
           <ButtonEditGroup
-            disabled={!hasAccessButton(acc, '/po-order-prn-ekspor', 'edit')}
+            disabled={isDateClosed(record?.date) || !hasAccessButton(acc, '/po-order-prn-ekspor', 'edit')}
             onClick={() => handleEdit(record.id)}
           />
           <Popconfirm
@@ -329,7 +331,7 @@ export default function OrderEksporRNPage() {
             <Button
               disabled={
                 !record?.status?.toLowerCase()?.includes('waiting') ||
-                !hasAccessButton(acc, '/po-order-prn-ekspor', 'delete')
+                isDateClosed(record?.date) || !hasAccessButton(acc, '/po-order-prn-ekspor', 'delete')
               }
               type="primary"
               danger
