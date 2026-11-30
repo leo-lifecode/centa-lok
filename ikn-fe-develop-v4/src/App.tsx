@@ -14,6 +14,7 @@ const KategoriUpdate = lazy(
   () => import('./pages/master/kategori/structure/Update/KategoriUpdate')
 );
 const SatuanPage = lazy(() => import('./pages/master/satuan/pages'));
+const TutupBukuPage = lazy(() => import('./pages/master/tutup-buku/pages'));
 const SatuanAdd = lazy(() => import('./pages/master/satuan/structure/Add/SatuanAdd'));
 
 const SatuanUpdate = lazy(() => import('./pages/master/satuan/structure/Update/SatuanUpdate'));
@@ -477,6 +478,7 @@ function App() {
             <Route path="kategori/add" element={<KategoriAdd />} />
             <Route path="kategori/edit/:id" element={<KategoriUpdate />} />
             <Route path="satuan" element={<SatuanPage />} />
+            <Route path="tutup-buku" element={<TutupBukuPage />} />
             <Route path="satuan/add" element={<SatuanAdd />} />
             <Route path="satuan/edit/:id" element={<SatuanUpdate />} />
             <Route path="barang-jadi" element={<BarangjadiPage />} />
