@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, Card, DatePicker, Form, Input, Select, Space } from 'antd';
 import type { Dayjs } from 'dayjs';
-import { useLocation, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { showNotification } from '@/contexts/services/notificationService';
 import { handleMessageError } from '@/utils/func/func';
 import type { CreateClosingPeriodePayload } from '@pages/master/closing-periode/interface/ClosingPeriodeInterfaces';
@@ -13,8 +13,6 @@ interface FormValues { periodName: string; rentang: [Dayjs, Dayjs]; status: 'ope
 
 export default function ClosingPeriodeAdd() {
   const navigate = useNavigate();
-  const location = useLocation();
-  const selectedYear = (location.state as { year?: number } | null)?.year;
   const [form] = Form.useForm<FormValues>();
   const [saving, setSaving] = useState(false);
 
@@ -28,7 +26,7 @@ export default function ClosingPeriodeAdd() {
       setSaving(true);
       await posClosingPeriode(payload);
       showNotification('success', 'Berhasil', 'Periode berhasil ditambahkan');
-      navigate('/closing-periode', { replace: true, state: { year: start.year() } });
+      navigate('/closing-periode', { replace: true });
     } catch (error) {
       showNotification('error', 'Gagal', handleMessageError(error, 'Gagal menambahkan periode'));
     } finally { setSaving(false); }
@@ -49,7 +47,7 @@ export default function ClosingPeriodeAdd() {
           <Select options={[{ value: 'open', label: 'Terbuka' }, { value: 'closed', label: 'Ditutup' }]} />
         </Form.Item>
         <Space>
-          <Button onClick={() => navigate('/closing-periode', { state: { year: selectedYear } })}>Batal</Button>
+          <Button onClick={() => navigate('/closing-periode')}>Batal</Button>
           <Button type="primary" htmlType="submit" loading={saving}>Simpan</Button>
         </Space>
       </Form>
