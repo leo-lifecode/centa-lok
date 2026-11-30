@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router';
 import dayjs from 'dayjs';
 import { showNotification } from '@/contexts/services/notificationService';
 import { handleMessageError } from '@/utils/func/func';
@@ -7,7 +8,9 @@ import { fetchDataClosingPeriode, updateClosingPeriode } from '@pages/master/clo
 
 export default function useClosingPeriode() {
   const thisYear = dayjs().year();
-  const [tahun, setTahun] = useState(thisYear);
+  const location = useLocation();
+  const routeYear = (location.state as { year?: number } | null)?.year;
+  const [tahun, setTahun] = useState(routeYear ?? thisYear);
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<ClosingPeriodeType[]>([]);
 
