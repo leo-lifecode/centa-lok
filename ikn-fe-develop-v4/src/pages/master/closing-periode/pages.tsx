@@ -16,10 +16,7 @@ export default function ClosingPeriodePage() {
   const columns: TableColumnsType<ClosingPeriodeType> = [
     { title: 'Nama Periode', dataIndex: 'periodName', width: 220 },
     { title: 'Tanggal Mulai', dataIndex: 'startDate', width: 130, align: 'center', render: (value: string) => tgl(value) },
-    { title: 'Tanggal Akhir', dataIndex: 'endDate', width: 130, align: 'center', render: (value: string) => tgl(value) },
-    { title: 'Status', dataIndex: 'status', width: 110, align: 'center',
-      render: (status: StatusPeriode) => status === 'closed' ? <Tag color="red">Ditutup</Tag> : <Tag color="green">Terbuka</Tag> },
-    { title: 'Aksi', key: 'aksi', width: 260, align: 'center',
+    { title: 'Tanggal Akhir', dataIndex: 'endDate', width: 130, align: 'center', render: (value: string) => tgl(value) },    { title: 'Aksi', key: 'aksi', width: 260, align: 'center',
       render: (_: unknown, row) => (
         <Space>
           <Button icon={<EditOutlined />} disabled={row.status === 'closed'}
