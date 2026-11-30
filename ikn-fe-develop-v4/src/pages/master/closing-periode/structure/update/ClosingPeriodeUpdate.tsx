@@ -5,6 +5,7 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 import { showNotification } from '@/contexts/services/notificationService';
 import { handleMessageError } from '@/utils/func/func';
 import type { ClosingPeriodeType, UpdateClosingPeriodePayload } from '@pages/master/closing-periode/interface/ClosingPeriodeInterfaces';
+import { invalidateClosingPeriode } from '@/hooks/useClosingPeriode';
 import { fetchDataClosingPeriode, updateClosingPeriode } from '@pages/master/closing-periode/service/ClosingPeriodeAxios';
 
 const FORMAT_TAMPIL = 'DD-MM-YYYY';
@@ -59,6 +60,7 @@ export default function ClosingPeriodeUpdate() {
     try {
       setSaving(true);
       await updateClosingPeriode(id, payload);
+      invalidateClosingPeriode();
       showNotification('success', 'Berhasil', 'Periode berhasil diubah');
       navigate('/closing-periode', { replace: true });
     } catch (error) {

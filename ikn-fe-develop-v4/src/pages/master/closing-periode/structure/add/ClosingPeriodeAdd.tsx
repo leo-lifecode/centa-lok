@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router';
 import { showNotification } from '@/contexts/services/notificationService';
 import { handleMessageError } from '@/utils/func/func';
 import type { CreateClosingPeriodePayload } from '@pages/master/closing-periode/interface/ClosingPeriodeInterfaces';
+import { invalidateClosingPeriode } from '@/hooks/useClosingPeriode';
 import { posClosingPeriode } from '@pages/master/closing-periode/service/ClosingPeriodeAxios';
 
 const FORMAT_TAMPIL = 'DD-MM-YYYY';
@@ -25,6 +26,7 @@ export default function ClosingPeriodeAdd() {
     try {
       setSaving(true);
       await posClosingPeriode(payload);
+      invalidateClosingPeriode();
       showNotification('success', 'Berhasil', 'Periode berhasil ditambahkan');
       navigate('/closing-periode', { replace: true });
     } catch (error) {
