@@ -4,8 +4,8 @@ import type { TableColumnsType } from 'antd';
 import { EditOutlined, LockOutlined, UnlockOutlined } from '@ant-design/icons';
 import dayjs, { type Dayjs } from 'dayjs';
 import { showNotification } from '@/contexts/services/notificationService';
-import * as TutupBukuInterfaces from '@pages/master/tutup-buku/interface/TutupBukuInterfaces';
-import { fetchDataTutupBuku, updateTutupBuku } from '@pages/master/tutup-buku/service/TutupBukuAxios';
+import * as ClosingPeriodeInterfaces from '@pages/master/closing-periode/interface/ClosingPeriodeInterfaces';
+import { fetchDataClosingPeriode, updateClosingPeriode } from '@pages/master/closing-periode/service/ClosingPeriodeAxios';
 
 const NAMA_BULAN = [
   'Januari',
@@ -26,12 +26,12 @@ const FORMAT_TAMPIL = 'DD-MM-YYYY';
 // TODO: ganti dengan nama user login (dari context auth) saat backend tersedia.
 const CURRENT_USER = 'Administrator';
 
-export default function TutupBukuPage() {
+export default function ClosingPeriodePage() {
   const thisYear = dayjs().year();
   const [tahun, setTahun] = useState<number>(thisYear);
   const [loading, setLoading] = useState(false);
-  const [data, setData] = useState<TutupBukuInterfaces.TutupBukuType[]>([]);
-  const [editing, setEditing] = useState<TutupBukuInterfaces.TutupBukuType | null>(null);
+  const [data, setData] = useState<ClosingPeriodeInterfaces.ClosingPeriodeType[]>([]);
+  const [editing, setEditing] = useState<ClosingPeriodeInterfaces.ClosingPeriodeType | null>(null);
   const [tanggalBaru, setTanggalBaru] = useState<Dayjs | null>(null);
 
   const tahunOptions = useMemo(
@@ -42,7 +42,7 @@ export default function TutupBukuPage() {
   const load = async (year: number) => {
     try {
       setLoading(true);
-      setData(await fetchDataTutupBuku(year));
+      setData(await fetchDataClosingPeriode(year));
     } catch (e) {
       showNotification('error', 'Gagal', 'Gagal memuat data tutup buku');
     } finally {
@@ -55,11 +55,11 @@ export default function TutupBukuPage() {
   }, [tahun]);
 
   const handleStatus = async (
-    row: TutupBukuInterfaces.TutupBukuType,
-    status: TutupBukuInterfaces.StatusPeriode
+    row: ClosingPeriodeInterfaces.ClosingPeriodeType,
+    status: ClosingPeriodeInterfaces.StatusPeriode
   ) => {
     try {
-      const updated = await updateTutupBuku(tahun, row.id, { status }, CURRENT_USER);
+      const updated = await updateClosingPeriode(tahun, row.id, { status }, CURRENT_USER);
       setData((prev) => prev.map((item) => (item.id === row.id ? updated : item)));
       showNotification(
         'success',
@@ -74,7 +74,7 @@ export default function TutupBukuPage() {
   const handleSaveTanggal = async () => {
     if (!editing || !tanggalBaru) return;
     try {
-      const updated = await updateTutupBuku(
+      const updated = await updateClosingPeriode(
         tahun,
         editing.id,
         { tanggalTutupBuku: tanggalBaru.format('YYYY-MM-DD') },
@@ -88,7 +88,7 @@ export default function TutupBukuPage() {
     }
   };
 
-  const columns: TableColumnsType<TutupBukuInterfaces.TutupBukuType> = [
+  const columns: TableColumnsType<ClosingPeriodeInterfaces.ClosingPeriodeType> = [
     { title: 'Tahun', dataIndex: 'tahun', width: 90, align: 'center' },
     {
       title: 'Periode',
@@ -122,7 +122,7 @@ export default function TutupBukuPage() {
       dataIndex: 'status',
       width: 110,
       align: 'center',
-      render: (status: TutupBukuInterfaces.StatusPeriode) =>
+      render: (status: ClosingPeriodeInterfaces.StatusPeriode) =>
         status === 'CLOSED' ? <Tag color="red">Ditutup</Tag> : <Tag color="green">Terbuka</Tag>,
     },
     {

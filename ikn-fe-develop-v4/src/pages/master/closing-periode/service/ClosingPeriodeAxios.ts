@@ -1,8 +1,8 @@
 import dayjs from 'dayjs';
 import type {
-  TutupBukuType,
-  UpdateTutupBukuPayload,
-} from '@pages/master/tutup-buku/interface/TutupBukuInterfaces';
+  ClosingPeriodeType,
+  UpdateClosingPeriodePayload,
+} from '@pages/master/closing-periode/interface/ClosingPeriodeInterfaces';
 
 /**
  * SERVICE SEMENTARA (FRONTEND SAJA).
@@ -10,13 +10,13 @@ import type {
  * Saat backend siap, ganti isi fungsi di bawah dengan pemanggilan `api` (axiosInstance), mis.:
  *   GET   /api/v1/master/closing-periods?year=2026
  *   PATCH /api/v1/master/closing-periods/:id   { tanggalTutupBuku, status }
- * Bentuk data (TutupBukuType) dan nama fungsi dibuat tetap agar halaman tidak perlu diubah.
+ * Bentuk data (ClosingPeriodeType) dan nama fungsi dibuat tetap agar halaman tidak perlu diubah.
  */
 
-const store = new Map<number, TutupBukuType[]>();
+const store = new Map<number, ClosingPeriodeType[]>();
 const delay = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const buildYear = (tahun: number): TutupBukuType[] =>
+const buildYear = (tahun: number): ClosingPeriodeType[] =>
   Array.from({ length: 12 }, (_, i) => {
     const start = dayjs(`${tahun}-${String(i + 1).padStart(2, '0')}-01`);
     const end = start.endOf('month');
@@ -32,21 +32,21 @@ const buildYear = (tahun: number): TutupBukuType[] =>
       status: closed ? 'CLOSED' : 'OPEN',
       diubahOleh: closed ? 'Administrator' : null,
       waktuPerubahan: closed ? end.add(1, 'day').toISOString() : null,
-    } as TutupBukuType;
+    } as ClosingPeriodeType;
   });
 
-export const fetchDataTutupBuku = async (tahun: number): Promise<TutupBukuType[]> => {
+export const fetchDataClosingPeriode = async (tahun: number): Promise<ClosingPeriodeType[]> => {
   await delay();
   if (!store.has(tahun)) store.set(tahun, buildYear(tahun));
-  return [...(store.get(tahun) as TutupBukuType[])];
+  return [...(store.get(tahun) as ClosingPeriodeType[])];
 };
 
-export const updateTutupBuku = async (
+export const updateClosingPeriode = async (
   tahun: number,
   id: string,
-  payload: UpdateTutupBukuPayload,
+  payload: UpdateClosingPeriodePayload,
   userName: string
-): Promise<TutupBukuType> => {
+): Promise<ClosingPeriodeType> => {
   await delay();
   const rows = store.get(tahun) ?? buildYear(tahun);
   const index = rows.findIndex((row) => row.id === id);
