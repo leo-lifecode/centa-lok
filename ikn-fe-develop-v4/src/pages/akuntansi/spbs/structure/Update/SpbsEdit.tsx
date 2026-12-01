@@ -386,6 +386,7 @@ export default function SpbsEdit() {
               }}
             >
               <DatePicker
+                respectClosing
                 prefix={<Calendar />}
                 style={{ width: '100%' }}
                 placeholder="Tanggal Pengiriman"

@@ -14,7 +14,6 @@ import {
   Row,
   Col,
   Flex,
-  DatePicker,
   Input,
   Table,
   Tooltip,
@@ -25,6 +24,7 @@ import {
 } from 'antd';
 import { useEffect, useState } from 'react';
 import * as BarangMentahAxios from '@pages/gudang/barang-mentah/service/BarangMentahAxios';
+import { DatePicker } from '@/components/ui';
 import { useNavigate } from 'react-router';
 import * as globalHelpers from '@/utils/helper';
 import * as globalHooks from '@/hooks';
@@ -421,6 +421,7 @@ export default function BarangMentahAdd() {
               }}
             >
               <DatePicker
+                respectClosing
                 prefix={<Calendar />}
                 style={{ width: '100%' }}
                 placeholder="Tanggal Penerimaan"

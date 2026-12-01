@@ -6,7 +6,6 @@ import {
   Row,
   Col,
   Flex,
-  DatePicker,
   Input,
   Table,
   Tooltip,
@@ -16,6 +15,7 @@ import {
   Checkbox,
 } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
+import { DatePicker } from '@/components/ui';
 import * as TransactionAxios from '@pages/keuangan/transaction/service/TransactionAxios';
 import { useNavigate, useParams } from 'react-router';
 import * as globalHelpers from '@/utils/helper';
@@ -572,6 +572,7 @@ export default function TransactionUpdate() {
                   }}
                 >
                   <DatePicker
+                    respectClosing
                     prefix={<CalendarMinus />}
                     style={{ width: '100%' }}
                     placeholder="Tanggal Masuk"

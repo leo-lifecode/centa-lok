@@ -16,12 +16,12 @@ import {
   Col,
   Flex,
   Select,
-  DatePicker,
   Input,
   Table,
   Tooltip,
   InputNumber,
 } from 'antd';
+import { DatePicker } from '@components/ui';
 import { useState } from 'react';
 import * as InvoiceAxios from '@pages/marketing/invoice/service/InvoiceAxios';
 import * as globalHelpers from '@/utils/helper';
@@ -361,6 +361,7 @@ export default function InvoiceAddRN() {
               }}
             >
               <DatePicker
+                respectClosing
                 prefix={<Calculator />}
                 style={{ width: '100%' }}
                 placeholder="Tanggal invoice"

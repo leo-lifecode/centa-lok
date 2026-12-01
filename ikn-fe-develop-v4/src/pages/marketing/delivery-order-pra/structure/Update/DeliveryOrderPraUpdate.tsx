@@ -8,7 +8,7 @@ import {
   User,
 } from '@phosphor-icons/react';
 
-import { Card, Form, Row, Col, Flex, DatePicker, Input, Table, InputNumber, Tooltip } from 'antd';
+import { Card, Form, Row, Col, Flex, Input, Table, InputNumber, Tooltip } from 'antd';
 
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -29,6 +29,7 @@ import TextTerbilang from '@/components/atoms/Text/TextTerbilang';
 import { DollarCircleFilled } from '@ant-design/icons';
 
 import { showNotification } from '@/contexts/services/notificationService';
+import { DatePicker } from '@/components/ui';
 
 interface DeliveryItem {
   id?: string;
@@ -655,6 +656,7 @@ export default function DeliveryOrderPraUpdate() {
                 }}
                 format="YYYY-MM-DD"
                 placeholder="Tanggal AU58"
+                respectClosing
               />
             </Form.Item>
           </Col>

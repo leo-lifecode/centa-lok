@@ -1777,7 +1777,7 @@ export class TransactionService {
 					unitId: item.unitId,
 					credit: item.credit,
 					debit: item.debit,
-					description: item.keterangan,
+					description: item.description,
 				}));
 				const transaction = await tx.cashBankTransaction.create({
 					data: {
@@ -1811,7 +1811,7 @@ export class TransactionService {
 								...createTransactionDto.cashBankTransactionDetails.map((item) => ({
 									accountCode: item.accountCode,
 									accountName: item.accountName,
-									keterangan: item.keterangan,
+									keterangan: item.description,
 									unitId: item.unitId,
 									credit: item.credit,
 									debit: item.debit,
@@ -1969,7 +1969,11 @@ export class TransactionService {
 				});
 				return transaction;
 			}
-		});
+		}, {
+				maxWait: 10000,
+				timeout: 15000,
+			},
+	);
 	}
 
 	// =====================================================

@@ -6,7 +6,6 @@ import {
   Card,
   Checkbox,
   Col,
-  DatePicker,
   Flex,
   Form,
   Input,
@@ -24,6 +23,7 @@ import { DeleteOutlined, SearchOutlined } from '@ant-design/icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import dayjs from 'dayjs';
+import { DatePicker } from '@/components/ui';
 
 import * as BarangMentahAxios from '@pages/gudang/barang-mentah/service/BarangMentahAxios';
 import type {
@@ -607,6 +607,7 @@ export default function BarangMentahUpdate() {
               })}
             >
               <DatePicker
+                respectClosing
                 prefix={<Calendar />}
                 format="YYYY-MM-DD"
                 style={{ width: '100%' }}

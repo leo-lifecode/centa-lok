@@ -6,7 +6,6 @@ import {
   Row,
   Col,
   Flex,
-  DatePicker,
   Input,
   Tooltip,
   InputNumber,
@@ -15,6 +14,7 @@ import {
   Space,
 } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
+import { DatePicker } from '@/components/ui';
 import * as TransactionAxios from '@pages/keuangan/transaction-dollar/service/TransactionDollarAxios';
 import * as TransactionInterfaces from '@pages/keuangan/transaction/interface/TransactionInterfaces';
 import * as MasterAkunBankAxios from '@pages/master/master-akun-bank/service/MasterAkunBankAxios';
@@ -508,6 +508,7 @@ export default function TransactionDollarUpdate() {
                 }}
               >
                 <DatePicker
+                respectClosing
                   prefix={<CalendarMinus />}
                   style={{ width: '100%' }}
                   placeholder="Tanggal Masuk"

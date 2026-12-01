@@ -16,7 +16,6 @@ import {
   Col,
   Flex,
   Select,
-  DatePicker,
   Input,
   Table,
   Tooltip,
@@ -42,6 +41,7 @@ import TitleCardAdd from '@/components/atoms/Cards/titleCardAdd';
 import TitleCardItems from '@/components/atoms/Cards/Items/titleCardItems';
 import TitleCardItemsList from '@/components/atoms/Cards/Items/titleCardItemsList';
 import DrawerInvoiceSpb from './DrawerInvoice/DrawerInvoiceSpb';
+import { DatePicker } from '@/components/ui';
 
 interface DataType {
   key: string;
@@ -709,6 +709,7 @@ export default function InvoiceAdd() {
               })}
             >
               <DatePicker
+                respectClosing
                 prefix={<Calculator />}
                 disabled={!form.getFieldValue('purchaseOrderId') || isExistingInvoice}
                 style={{

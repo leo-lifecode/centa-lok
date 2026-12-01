@@ -7,7 +7,6 @@ import {
   Col,
   Flex,
   Select,
-  DatePicker,
   Input,
   Table,
   Space,
@@ -32,6 +31,7 @@ import TitleCardAdd from '@/components/atoms/Cards/titleCardAdd';
 import * as BarangJadiInterfaces from '@/pages/gudang/barang-jadi/interface/BarangJadiInterfaces';
 import { showNotification } from '@/contexts/services/notificationService';
 import { ButtonEditGroup } from '@/components/atoms/button/buttonTableGroups';
+import { DatePicker } from '@/components/ui';
 
 dayjs.locale('id');
 
@@ -462,6 +462,7 @@ export default function BarangJadiUpdate() {
                 })}
               >
                 <DatePicker
+                  respectClosing
                   prefix={<Calendar />}
                   style={{ width: '100%' }}
                   placeholder="Tanggal Penerimaan"

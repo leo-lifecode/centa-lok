@@ -14,9 +14,6 @@ const KategoriUpdate = lazy(
   () => import('./pages/master/kategori/structure/Update/KategoriUpdate')
 );
 const SatuanPage = lazy(() => import('./pages/master/satuan/pages'));
-const ClosingPeriodePage = lazy(() => import('./pages/master/closing-periode/pages'));
-const ClosingPeriodeAdd = lazy(() => import('./pages/master/closing-periode/structure/add/ClosingPeriodeAdd'));
-const ClosingPeriodeUpdate = lazy(() => import('./pages/master/closing-periode/structure/update/ClosingPeriodeUpdate'));
 const SatuanAdd = lazy(() => import('./pages/master/satuan/structure/Add/SatuanAdd'));
 
 const SatuanUpdate = lazy(() => import('./pages/master/satuan/structure/Update/SatuanUpdate'));
@@ -426,6 +423,10 @@ const JurnalKhusuDollarRevert = lazy(
 const TaxUpdate = lazy(() => import('./pages/master/tax/structure/Update/TaxUpdate'));
 const TaxPage = lazy(() => import('./pages/master/tax/pages'));
 const TaxAdd = lazy(() => import('./pages/master/tax/structure/Add/TaxAdd'));
+const ClosingPeriodePage = lazy(() => import('./pages/master/closing-periode/pages'));
+const ClosingPeriodeAdd = lazy(() => import('./pages/master/closing-periode/structure/add/ClosingPeriodeAdd'));
+const ClosingPeriodeEdit = lazy(() => import('./pages/master/closing-periode/structure/update/ClosingPeriodeUpdate'));
+
 const JurnalUmumRevert = lazy(
   () => import('./pages/keuangan/jurnal/jurnal-umum/structture/Revert/JurnalUmumRevert')
 );
@@ -480,9 +481,6 @@ function App() {
             <Route path="kategori/add" element={<KategoriAdd />} />
             <Route path="kategori/edit/:id" element={<KategoriUpdate />} />
             <Route path="satuan" element={<SatuanPage />} />
-            <Route path="closing-periode" element={<ClosingPeriodePage />} />
-            <Route path="closing-periode/add" element={<ClosingPeriodeAdd />} />
-            <Route path="closing-periode/edit/:id" element={<ClosingPeriodeUpdate />} />
             <Route path="satuan/add" element={<SatuanAdd />} />
             <Route path="satuan/edit/:id" element={<SatuanUpdate />} />
             <Route path="barang-jadi" element={<BarangjadiPage />} />
@@ -689,6 +687,11 @@ function App() {
             <Route path="tax/add" element={<TaxAdd />} />
             <Route path="tax/edit/:id" element={<TaxUpdate />} />
             <Route path="tax" element={<TaxPage />} />
+            <Route path="closing-periode" element={<ClosingPeriodePage />} />
+
+            <Route path="closing-periode/add" element={<ClosingPeriodeAdd />} />
+
+            <Route path="closing-periode/edit/:id" element={<ClosingPeriodeEdit />} />
           </Route>
         </Route>
 

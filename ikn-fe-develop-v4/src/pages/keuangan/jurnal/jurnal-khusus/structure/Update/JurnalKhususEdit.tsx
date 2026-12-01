@@ -12,11 +12,11 @@ import {
   Select,
   Row,
   Col,
-  DatePicker,
   Flex,
   Tooltip,
   Collapse,
 } from 'antd';
+import { DatePicker } from '@/components/ui';
 import type { ColumnsType } from 'antd/es/table';
 import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { useNavigate, useParams } from 'react-router';
@@ -474,6 +474,7 @@ const JurnalKhususEdit: React.FC = () => {
                 }}
               >
                 <DatePicker
+                  respectClosing
                   // disabledDate={helperGlobal.disabledDate}
                   style={{ width: '100%' }}
                   format="YYYY-MM-DD"

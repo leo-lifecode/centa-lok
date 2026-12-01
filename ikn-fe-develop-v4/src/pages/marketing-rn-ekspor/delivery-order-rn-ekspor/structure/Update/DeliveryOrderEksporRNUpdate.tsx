@@ -1,5 +1,6 @@
 import { Calendar, Note, TagChevron, Truck, User } from '@phosphor-icons/react';
-import { Card, Form, Row, Col, Flex, Select, DatePicker, Input, Table } from 'antd';
+import { Card, Form, Row, Col, Flex, Select, Input, Table } from 'antd';
+import { DatePicker } from '@/components/ui';
 import { useEffect, useState } from 'react';
 import * as OrderPraAxios from '@pages/marketing/order-pra/service/OrderPraAxios';
 import { useNavigate, useParams } from 'react-router';
@@ -260,6 +261,7 @@ export default function DeliveryOrderEkpsorRNUpdate() {
               }}
             >
               <DatePicker
+                respectClosing
                 prefix={<Calendar />}
                 style={{ width: '100%' }}
                 placeholder="Tanggal Order"

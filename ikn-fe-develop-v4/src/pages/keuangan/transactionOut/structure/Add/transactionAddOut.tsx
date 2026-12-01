@@ -6,7 +6,6 @@ import {
   Row,
   Col,
   Flex,
-  DatePicker,
   Input,
   Tooltip,
   InputNumber,
@@ -15,6 +14,7 @@ import {
   Space,
 } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
+import { DatePicker } from '@/components/ui';
 import * as TransactionOutAxios from '@pages/keuangan/transactionOut/service/TransactionOutAxios';
 import { useNavigate } from 'react-router';
 import * as globalHelpers from '@/utils/helper';
@@ -113,8 +113,13 @@ export default function TransactionOutAdd() {
         address: values.address,
         BankaccountCode: values.BankaccountCode,
         cashBankTransactionDetails: entries.map((items) => {
-          const { key, ...newItems } = items; //hapus objek
-          return { ...newItems, unitId: values.unit };
+          const { key, ...newItems } = items;
+
+          return {
+            ...newItems,
+            description: items.keterangan,
+            unitId: values.unit,
+          };
         }),
       };
       setLoading(true);
@@ -466,6 +471,7 @@ export default function TransactionOutAdd() {
                 }}
               >
                 <DatePicker
+                  respectClosing
                   prefix={<CalendarMinus />}
                   style={{ width: '100%' }}
                   placeholder="Tanggal Keluar"

@@ -6,7 +6,6 @@ import {
   Row,
   Col,
   Flex,
-  DatePicker,
   Input,
   Tooltip,
   InputNumber,
@@ -16,6 +15,7 @@ import {
   Checkbox,
 } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
+import { DatePicker } from '@/components/ui';
 import * as TransactionAxios from '@pages/keuangan/transaction-dollar/service/TransactionDollarAxios';
 import * as TransactionInterfaces from '@pages/keuangan/transaction/interface/TransactionInterfaces';
 import * as MasterAkunBankAxios from '@pages/master/master-akun-bank/service/MasterAkunBankAxios';
@@ -107,8 +107,8 @@ export default function TransactionDollarAdd() {
         jumlahBayar: values?.jumlahBayar,
         amountOriginal: values.amountOriginal,
         description: values?.description || '-',
-       receivedFrom: values?.receivedFrom || null,
-purpose: values?.purpose || null,
+        receivedFrom: values?.receivedFrom || null,
+        purpose: values?.purpose || null,
         invoiceId: isManual ? null : values?.invoiceId,
         bank_account_id: values?.bankAccountId,
         date: handleDate(values?.inputDate),
@@ -541,6 +541,7 @@ purpose: values?.purpose || null,
                 }}
               >
                 <DatePicker
+                  respectClosing
                   prefix={<CalendarMinus />}
                   style={{ width: '100%' }}
                   placeholder="Tanggal Masuk"
@@ -796,20 +797,16 @@ purpose: values?.purpose || null,
               </Form.Item>
 
               <Form.Item
-  label="Diterima Dari"
-  name="receivedFrom"
-  style={{ flex: 1, width: '100%' }}
->
-  <Input placeholder="Masukan nama pengirim / sumber penerimaan" />
-</Form.Item>
+                label="Diterima Dari"
+                name="receivedFrom"
+                style={{ flex: 1, width: '100%' }}
+              >
+                <Input placeholder="Masukan nama pengirim / sumber penerimaan" />
+              </Form.Item>
 
-<Form.Item
-  label="Untuk"
-  name="purpose"
-  style={{ flex: 1, width: '100%' }}
->
-  <TextArea rows={2} placeholder="Masukan tujuan penerimaan uang" />
-</Form.Item>
+              <Form.Item label="Untuk" name="purpose" style={{ flex: 1, width: '100%' }}>
+                <TextArea rows={2} placeholder="Masukan tujuan penerimaan uang" />
+              </Form.Item>
 
               <Form.Item label="Catatan" style={{ flex: 1, width: '100%' }} name="description">
                 <TextArea rows={2} placeholder="Masukan Catatan" />

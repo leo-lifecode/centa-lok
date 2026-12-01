@@ -1,19 +1,7 @@
 import { Calendar, FilePdf, Note, Plus, Receipt, TagChevron } from '@phosphor-icons/react';
-import {
-  Card,
-  Button,
-  Form,
-  Row,
-  Col,
-  Flex,
-  DatePicker,
-  Input,
-  Table,
-  Select,
-  Space,
-  Popconfirm,
-} from 'antd';
+import { Card, Button, Form, Row, Col, Flex, Input, Table, Select, Space, Popconfirm } from 'antd';
 import { useEffect, useState } from 'react';
+import { DatePicker } from '@/components/ui';
 import * as BarangMentahIssueAxios from '@pages/gudang/barang-mentah-issue/service/BarangMentahIssueAxios';
 import { useNavigate, useParams } from 'react-router';
 import * as globalHelpers from '@/utils/helper';
@@ -389,7 +377,12 @@ export default function BarangMentahIssueUpdate() {
                 },
               ]}
             >
-              <DatePicker prefix={<Calendar />} style={{ width: '100%' }} format="DD-MM-YYYY" />
+              <DatePicker
+                respectClosing
+                prefix={<Calendar />}
+                style={{ width: '100%' }}
+                format="DD-MM-YYYY"
+              />
             </Form.Item>
 
             <Form.Item

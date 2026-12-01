@@ -6,7 +6,6 @@ import {
   InputNumber,
   Button,
   Form,
-  DatePicker,
   Space,
   Row,
   Col,
@@ -17,6 +16,7 @@ import {
 } from 'antd';
 import { DeleteOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import dayjs, { Dayjs } from 'dayjs';
+import { DatePicker } from '@/components/ui';
 import Buttonback from '@/components/atoms/button/buttonBack';
 import TitleCardAdd from '@/components/atoms/Cards/titleCardAdd';
 import ButtonAdd from '@/components/atoms/button/buttonAdd';
@@ -447,6 +447,7 @@ const OpeningBalanceMaterialEdit = () => {
                 }}
               >
                 <DatePicker
+                  respectClosing
                   // disabledDate={helperGlobal.disabledDate}
                   style={{ width: '100%' }}
                   format="YYYY-MM-DD"

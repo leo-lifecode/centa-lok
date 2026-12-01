@@ -6,7 +6,6 @@ import {
   InputNumber,
   Button,
   Form,
-  DatePicker,
   Space,
   Row,
   Col,
@@ -15,6 +14,7 @@ import {
   Tooltip,
 } from 'antd';
 import { DeleteOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons';
+import { DatePicker } from '@/components/ui';
 import dayjs, { Dayjs } from 'dayjs';
 import Buttonback from '@/components/atoms/button/buttonBack';
 import TitleCardAdd from '@/components/atoms/Cards/titleCardAdd';
@@ -289,6 +289,7 @@ const JurnalUmumAdd = () => {
                 }}
               >
                 <DatePicker
+                respectClosing
                   // disabledDate={helperGlobal.disabledDate}
                   style={{ width: '100%' }}
                   format="YYYY-MM-DD"

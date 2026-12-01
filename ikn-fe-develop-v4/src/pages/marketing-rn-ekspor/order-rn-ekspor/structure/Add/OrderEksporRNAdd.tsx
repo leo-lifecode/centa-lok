@@ -7,7 +7,6 @@ import {
   Col,
   Flex,
   Select,
-  DatePicker,
   Input,
   Table,
   Upload,
@@ -16,6 +15,7 @@ import {
   Popconfirm,
   Tooltip,
 } from 'antd';
+import { DatePicker } from '@/components/ui';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import * as globalHelpers from '@/utils/helper';
@@ -470,6 +470,7 @@ export default function OrderEksporRNAdd() {
               }}
             >
               <DatePicker
+                respectClosing
                 format={'YYYY-MM-DD'}
                 style={{ width: '100%', borderRadius: 8 }}
                 placeholder="Tanggal Order"

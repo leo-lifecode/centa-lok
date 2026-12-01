@@ -1,22 +1,10 @@
 import { Calendar, FilePdf, Plus, TagChevron, User } from '@phosphor-icons/react';
-import {
-  Card,
-  Button,
-  Form,
-  Row,
-  Col,
-  Flex,
-  Select,
-  DatePicker,
-  Input,
-  Table,
-  Space,
-  Popconfirm,
-} from 'antd';
+import { Card, Button, Form, Row, Col, Flex, Select, Input, Table, Space, Popconfirm } from 'antd';
 import { useState } from 'react';
 import dayjs from 'dayjs';
 import { DeleteOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router';
+import { DatePicker } from '@/components/ui';
 
 import * as BarangJadiIssueAxios from '@pages/gudang/barang-jadi-issue/service/BarangJadiIssueAxios';
 import * as FinishedGoodsIssueInterfaces from '@/pages/gudang/barang-jadi-issue/interface/BarangJadiIssueInterfaces';
@@ -244,6 +232,7 @@ export default function BarangJadiIssueAdd() {
               })}
             >
               <DatePicker
+                respectClosing
                 prefix={<Calendar />}
                 style={{ width: '100%' }}
                 placeholder="Tanggal Pengeluaran"

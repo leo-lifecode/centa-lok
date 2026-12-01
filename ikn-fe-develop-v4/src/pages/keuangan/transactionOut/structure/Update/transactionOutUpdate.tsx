@@ -6,7 +6,6 @@ import {
   Row,
   Col,
   Flex,
-  DatePicker,
   Input,
   Tooltip,
   InputNumber,
@@ -15,6 +14,7 @@ import {
   Space,
 } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
+import { DatePicker } from '@/components/ui';
 import * as TransactionOutAxios from '@pages/keuangan/transactionOut/service/TransactionOutAxios';
 import { useNavigate, useParams } from 'react-router';
 import * as globalHelpers from '@/utils/helper';
@@ -516,6 +516,7 @@ export default function TransactionOutUpdate() {
                 }}
               >
                 <DatePicker
+                  respectClosing
                   prefix={<CalendarMinus />}
                   style={{ width: '100%' }}
                   placeholder="Tanggal Keluar"

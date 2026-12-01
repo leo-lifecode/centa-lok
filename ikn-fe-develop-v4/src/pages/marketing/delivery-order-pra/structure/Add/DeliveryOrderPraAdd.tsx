@@ -15,7 +15,6 @@ import {
   Col,
   Flex,
   Select,
-  DatePicker,
   Input,
   Table,
   Tooltip,
@@ -45,6 +44,7 @@ import TextTerbilang from '@/components/atoms/Text/TextTerbilang';
 
 import * as DeliveryOrderPraInterfaces from '@pages/marketing/delivery-order-pra/interface/DeliveryOrderPraInterfaces';
 import { showNotification } from '@/contexts/services/notificationService';
+import { DatePicker } from '@/components/ui';
 
 export default function DeliveryOrderPraAdd() {
   const navigate = useNavigate();
@@ -483,6 +483,7 @@ export default function DeliveryOrderPraAdd() {
               })}
             >
               <DatePicker
+                respectClosing
                 style={{ width: '100%' }}
                 format="YYYY-MM-DD"
                 placeholder="Tanggal AU58"

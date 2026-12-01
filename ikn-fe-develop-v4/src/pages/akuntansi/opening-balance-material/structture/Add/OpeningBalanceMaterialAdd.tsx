@@ -372,6 +372,7 @@ const OpeningBalanceMaterialAdd = () => {
                 }}
               >
                 <DatePicker
+                  respectClosing
                   // disabledDate={helperGlobal.disabledDate}
                   style={{ width: '100%' }}
                   format="YYYY-MM-DD"

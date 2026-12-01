@@ -4,7 +4,6 @@ import {
   Button,
   Card,
   Col,
-  DatePicker,
   Divider,
   Flex,
   Form,
@@ -46,6 +45,7 @@ import type {
 } from '@pages/marketing/invoice/interface/InvoiceDetailInterfaces';
 
 import { useUpdateInvoice } from '@pages/marketing/invoice/hooks/useInvoice';
+import { DatePicker } from '@/components/ui';
 
 type BankAccountDetail = {
   id?: string;
@@ -507,6 +507,7 @@ export default function InvoiceEdit() {
                   }}
                   format="DD/MM/YYYY"
                   placeholder="Pilih Tanggal Invoice"
+                  respectClosing
                 />
               </Form.Item>
 

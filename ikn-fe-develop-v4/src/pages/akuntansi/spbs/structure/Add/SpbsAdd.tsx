@@ -7,7 +7,6 @@ import {
   Col,
   Flex,
   Select,
-  DatePicker,
   Input,
   Table,
   Tooltip,
@@ -35,6 +34,7 @@ import DrawerSpb from './DrawerSpb/DrawerSpb';
 import TextTerbilang from '@/components/atoms/Text/TextTerbilang';
 import { showNotification } from '@/contexts/services/notificationService';
 import { handleDate } from '@/utils/func/func';
+import { DatePicker } from '@/components/ui';
 
 export default function SpbsAdd() {
   const navigate = useNavigate();
@@ -452,6 +452,7 @@ export default function SpbsAdd() {
               }}
             >
               <DatePicker
+                respectClosing
                 prefix={<Calendar />}
                 style={{ width: '100%' }}
                 placeholder="Tanggal Pengiriman"

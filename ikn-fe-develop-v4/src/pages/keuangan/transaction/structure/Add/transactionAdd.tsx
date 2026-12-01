@@ -6,7 +6,6 @@ import {
   Row,
   Col,
   Flex,
-  DatePicker,
   Input,
   Table,
   Tooltip,
@@ -16,6 +15,7 @@ import {
   Checkbox,
 } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
+import { DatePicker } from '@/components/ui';
 import * as TransactionAxios from '@pages/keuangan/transaction/service/TransactionAxios';
 import { useNavigate } from 'react-router';
 import * as globalHelpers from '@/utils/helper';
@@ -131,7 +131,7 @@ export default function TransactionAdd() {
         jumlahBayar: isManual ? amount : values.jumlahBayar,
         description: values.description || '-',
         receivedFrom: values.receivedFrom || null,
-purpose: values.purpose || null,
+        purpose: values.purpose || null,
 
         // Mode manual tidak mengirim invoiceId.
         ...(!isManual && { invoiceId: values.invoiceId }),
@@ -529,6 +529,7 @@ purpose: values.purpose || null,
                   rules={[{ required: true, message: 'Masukan Tanggal Masuk' }]}
                 >
                   <DatePicker
+                    respectClosing
                     prefix={<CalendarMinus />}
                     style={{ width: '100%' }}
                     placeholder="Tanggal Masuk"
@@ -603,20 +604,16 @@ purpose: values.purpose || null,
                 </Form.Item>
 
                 <Form.Item
-  label="Diterima Dari"
-  name="receivedFrom"
-  style={{ flex: 1, width: '100%' }}
->
-  <Input placeholder="Masukan nama pengirim / sumber penerimaan" />
-</Form.Item>
+                  label="Diterima Dari"
+                  name="receivedFrom"
+                  style={{ flex: 1, width: '100%' }}
+                >
+                  <Input placeholder="Masukan nama pengirim / sumber penerimaan" />
+                </Form.Item>
 
-<Form.Item
-  label="Untuk"
-  name="purpose"
-  style={{ flex: 1, width: '100%' }}
->
-  <TextArea rows={2} placeholder="Masukan tujuan penerimaan uang" />
-</Form.Item>
+                <Form.Item label="Untuk" name="purpose" style={{ flex: 1, width: '100%' }}>
+                  <TextArea rows={2} placeholder="Masukan tujuan penerimaan uang" />
+                </Form.Item>
               </Col>
 
               <Col xs={24} sm={12}>

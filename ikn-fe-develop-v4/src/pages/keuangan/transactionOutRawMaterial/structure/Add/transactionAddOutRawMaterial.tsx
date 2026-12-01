@@ -6,7 +6,6 @@ import {
   Row,
   Col,
   Flex,
-  DatePicker,
   Input,
   Tooltip,
   InputNumber,
@@ -16,6 +15,7 @@ import {
   Checkbox,
 } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
+import { DatePicker } from '@/components/ui';
 import * as TransactionOutAxiosMaterial from '@pages/keuangan/transactionOutRawMaterial/service/TransactionOutAxios';
 
 import { useNavigate } from 'react-router';
@@ -616,6 +616,7 @@ export default function TransactionOutAddRawMaterial() {
                 }}
               >
                 <DatePicker
+                  respectClosing
                   prefix={<CalendarMinus />}
                   style={{ width: '100%' }}
                   placeholder="Tanggal Keluar"
