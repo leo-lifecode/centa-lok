@@ -4,7 +4,7 @@ import { useClosingPeriode } from '@/hooks/useClosingPeriode';
 interface Props extends DatePickerProps {
   /**
    * Aktifkan aturan Closing Periode: tanggal di periode yang sudah ditutup / belum dibuat
-   * dan tanggal setelah hari ini tidak bisa dipilih. Pakai hanya untuk form input (Tambah/Edit),
+   * tidak bisa dipilih. Pakai hanya untuk form input (Tambah/Edit),
    * jangan untuk filter pencarian.
    */
   respectClosing?: boolean;
@@ -38,8 +38,7 @@ const DatePicker = ({
         respectClosing
           ? (mode) => (
               <div style={{ fontSize: 12, color: '#8c8c8c' }}>
-                Tanggal pada periode yang sudah ditutup, belum dibuat, atau setelah hari ini tidak
-                dapat dipilih.
+                Tanggal pada periode yang sudah ditutup atau belum dibuat tidak dapat dipilih.
                 {renderExtraFooter ? renderExtraFooter(mode) : null}
               </div>
             )

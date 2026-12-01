@@ -58,11 +58,10 @@ export const useClosingPeriode = (enabled = true) => {
     [periods]
   );
 
-  /** Untuk input tanggal: periode + tidak boleh melewati hari ini. */
+  /** Untuk input tanggal: mengikuti periode (closed / belum dibuat). Tanggal ke depan boleh selama periodenya ada. */
   const getInputReason = useCallback(
     (date: DateInput): string | null => {
       if (!date) return null;
-      if (dayjs(date).isAfter(dayjs(), 'day')) return 'Tanggal tidak boleh melewati hari ini.';
       return getClosedReason(date);
     },
     [getClosedReason]
