@@ -114,7 +114,7 @@ const JurnalUmumAdd = () => {
         date: handleDate(values.date as Dayjs),
         totalBalance: totalDebit,
         details: entries.map((items) => {
-          const { key, accountName, description, ...newItems } = items; //hapus objek
+          const { key, accountName, ...newItems } = items; //hapus objek
           return { ...newItems };
         }),
       };
@@ -178,6 +178,18 @@ const JurnalUmumAdd = () => {
           onSearch={onSearchUnit}
           value={record.unitId}
           options={helperGlobal.toAntdOptionsV2(unit.data || [], 'id', 'nama')}
+        />
+      ),
+    },
+    {
+      title: 'Keterangan',
+      dataIndex: 'description',
+      render: (_: any, record: JournalEntry) => (
+        <Input
+          style={{ width: 220 }}
+          placeholder="Keterangan (opsional)"
+          value={record.description}
+          onChange={(e) => handleChange(record.key, 'description', e.target.value)}
         />
       ),
     },
