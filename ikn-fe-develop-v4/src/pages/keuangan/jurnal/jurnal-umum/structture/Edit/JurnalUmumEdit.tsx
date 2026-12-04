@@ -146,6 +146,19 @@ const JurnalUmumEdit: React.FC = () => {
     },
 
     {
+      title: 'Keterangan',
+      dataIndex: 'description',
+      render: (_: any, record) => (
+        <Input
+          style={{ width: 220 }}
+          placeholder="Keterangan (opsional)"
+          value={record.description ?? ''}
+          onChange={(e) => handleChange(record.key, record.id, 'description', e.target.value)}
+        />
+      ),
+    },
+
+    {
       title: 'Debit',
       dataIndex: 'debit',
       render: (value, record) => (
@@ -205,6 +218,7 @@ const JurnalUmumEdit: React.FC = () => {
           isTmp: item.isTmp,
           journalEntryId: item.journalEntryId,
           unitId: item.unitId,
+          description: item.description,
           accountName: item.account.name,
           creditDollar: item.creditDollar,
           debitDollar: item.debitDollar,
