@@ -21,37 +21,118 @@ export class JurnalEntryService {
 		const code = await this.shareModuleService.getNextCode('JournalEntry', 'numberJurnal', 'JRN', plus);
 		return code;
 	}
+	/**
+	 * Jurnal Umum mengikuti pola mirror Jurnal Khusus (Kas Keluar antar-unit):
+	 * - Jurnal utama (unit header): baris unit header apa adanya. Baris milik unit lain diganti
+	 *   akun penampung '8888' di unit header dengan nilai yang sama (jurnal utama tetap seimbang).
+	 * - Jurnal mirror (satu per unit lain, createdBy = pembuat supaya tampil di daftar Jurnal Umum):
+	 *   baris asli unit tersebut + satu baris '8888' penyeimbang ('Sesuaikan Akun').
+	 * Mirror tidak disinkronkan lagi ke jurnal utama setelah dibuat (sama seperti Jurnal Khusus).
+	 */
 	async create(createJurnalEntryDto: CreateJurnalEntryDto, decoded: DecodeTokenType) {
-		return this.prisma.$transaction(async (prismaTrans) => {
-			const journalEntry = await prismaTrans.journalEntry.create({
-				data: {
-					date: createJurnalEntryDto.date,
-					description: createJurnalEntryDto.description,
-					referenceNumber: createJurnalEntryDto.referenceNumber,
-					numberJurnal: createJurnalEntryDto.numberJurnal,
-					createdBy: decoded.name || 'System',
-					module: '-',
-					staffId: decoded.id,
-					unitId: createJurnalEntryDto.unitId,
-					typeJournalEntry: createJurnalEntryDto.typeJournalEntry,
-					currencyValue: createJurnalEntryDto.currencyValue,
-					totalBalance: createJurnalEntryDto.totalBalance,
-					totalBalanceUs: createJurnalEntryDto.totalBalanceUs || 0,
-					details: {
-						create: createJurnalEntryDto.details.map((items) => ({
-							debit: items.debit || 0,
-							accountCode: items.accountCode,
-							credit: items.credit || 0,
-							unitId: items.unitId,
-							creditDollar: items.creditDollar || 0,
-							debitDollar: items.debitDollar || 0,
-							currencyValue: items.currencyValue,
-						})), // Filter untuk mengabaikan entry kosong
+		const TMP_ACCOUNT = '8888';
+		const round = (value: number) => Math.round((Number(value) || 0) * 100) / 100;
+		const headerUnitId = createJurnalEntryDto.unitId;
+		const details = createJurnalEntryDto.details;
+
+		const otherUnitIds = [...new Set(details.map((item) => item.unitId).filter((unitId) => unitId && unitId !== headerUnitId))];
+
+		// Nomor mirror dihitung sebelum transaksi (jurnal utama memakai nomor dari form), sama seperti pola Jurnal Khusus.
+		const mirrorNumbers: string[] = [];
+		for (let index = 0; index < otherUnitIds.length; index++) {
+			mirrorNumbers.push(await this.createJournal(index + 2));
+		}
+
+		return this.prisma.$transaction(
+			async (prismaTrans) => {
+				const mainDetails = details.map((items) => {
+					const isOtherUnit = items.unitId && items.unitId !== headerUnitId;
+					return {
+						debit: items.debit || 0,
+						accountCode: isOtherUnit ? TMP_ACCOUNT : items.accountCode,
+						credit: items.credit || 0,
+						unitId: isOtherUnit ? headerUnitId : items.unitId,
+						creditDollar: items.creditDollar || 0,
+						debitDollar: items.debitDollar || 0,
+						currencyValue: items.currencyValue,
+						...(isOtherUnit ? { description: items.description || 'Sesuaikan Akun' } : {}),
+					};
+				});
+
+				const journalEntry = await prismaTrans.journalEntry.create({
+					data: {
+						date: createJurnalEntryDto.date,
+						description: createJurnalEntryDto.description,
+						referenceNumber: createJurnalEntryDto.referenceNumber,
+						numberJurnal: createJurnalEntryDto.numberJurnal,
+						createdBy: decoded.name || 'System',
+						module: '-',
+						staffId: decoded.id,
+						unitId: headerUnitId,
+						typeJournalEntry: createJurnalEntryDto.typeJournalEntry,
+						currencyValue: createJurnalEntryDto.currencyValue,
+						totalBalance: createJurnalEntryDto.totalBalance,
+						totalBalanceUs: createJurnalEntryDto.totalBalanceUs || 0,
+						details: { create: mainDetails },
 					},
-				},
-			});
-			return journalEntry;
-		});
+				});
+
+				for (let index = 0; index < otherUnitIds.length; index++) {
+					const unitId = otherUnitIds[index];
+					const unitRows = details.filter((item) => item.unitId === unitId);
+
+					const mirrorDetails: any[] = unitRows.map((items) => ({
+						debit: items.debit || 0,
+						accountCode: items.accountCode,
+						credit: items.credit || 0,
+						unitId,
+						creditDollar: items.creditDollar || 0,
+						debitDollar: items.debitDollar || 0,
+						description: items.description || '-',
+					}));
+
+					// Baris penyeimbang '8888' agar mirror seimbang (Rp dan Dollar).
+					const diff = round(unitRows.reduce((sum, item) => sum + (Number(item.debit) || 0) - (Number(item.credit) || 0), 0));
+					const diffUs = round(
+						unitRows.reduce((sum, item) => sum + (Number(item.debitDollar) || 0) - (Number(item.creditDollar) || 0), 0),
+					);
+					if (diff !== 0 || diffUs !== 0) {
+						mirrorDetails.push({
+							accountCode: TMP_ACCOUNT,
+							unitId,
+							debit: diff < 0 ? -diff : 0,
+							credit: diff > 0 ? diff : 0,
+							debitDollar: diffUs < 0 ? -diffUs : 0,
+							creditDollar: diffUs > 0 ? diffUs : 0,
+							description: 'Sesuaikan Akun',
+						});
+					}
+
+					await prismaTrans.journalEntry.create({
+						data: {
+							date: createJurnalEntryDto.date,
+							description: `Mirror TMP: ${createJurnalEntryDto.description || '-'}`,
+							referenceNumber: createJurnalEntryDto.referenceNumber,
+							numberJurnal: mirrorNumbers[index],
+							createdBy: decoded.name || 'System',
+							module: '-',
+							staffId: decoded.id,
+							unitId,
+							is_intercompany: true,
+							intercompanyReference: journalEntry.numberJurnal,
+							typeJournalEntry: createJurnalEntryDto.typeJournalEntry,
+							currencyValue: createJurnalEntryDto.currencyValue,
+							totalBalance: round(mirrorDetails.reduce((sum, item) => sum + (Number(item.debit) || 0), 0)),
+							totalBalanceUs: round(mirrorDetails.reduce((sum, item) => sum + (Number(item.debitDollar) || 0), 0)),
+							details: { create: mirrorDetails },
+						},
+					});
+				}
+
+				return journalEntry;
+			},
+			{ maxWait: 10000, timeout: 15000 },
+		);
 	}
 
 	async findAllJurnalHeader(query: GetJurnalEntryHeaderDto, decoded: DecodeTokenType) {
