@@ -13,6 +13,7 @@ export class PostJurnalService {
 		return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 	}
 	/**
+	 * Khusus Jurnal Umum (mirror bertanda 'Mirror TMP: jurnal umum'); jurnal khusus tidak terpengaruh.
 	 * Baris jurnal utama yang unitnya sudah punya jurnal mirror sendiri tidak diposting
 	 * dari jurnal utama, supaya saldo unit tersebut tidak terhitung dua kali (utama + mirror).
 	 */
@@ -23,7 +24,7 @@ export class PostJurnalService {
 	): Promise<T[]> {
 		if (journal.is_intercompany || !journal.numberJurnal) return details;
 		const mirrors = await client.journalEntry.findMany({
-			where: { intercompanyReference: journal.numberJurnal, is_intercompany: true },
+			where: { intercompanyReference: journal.numberJurnal, is_intercompany: true, description: 'Mirror TMP: jurnal umum' },
 			select: { unitId: true },
 		});
 		const mirroredUnitIds = new Set(mirrors.map((m) => m.unitId).filter((u) => u && u !== journal.unitId));
