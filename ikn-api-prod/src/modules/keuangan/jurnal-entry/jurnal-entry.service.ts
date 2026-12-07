@@ -111,7 +111,7 @@ export class JurnalEntryService {
 					await prismaTrans.journalEntry.create({
 						data: {
 							date: createJurnalEntryDto.date,
-							description: `Mirror TMP: ${createJurnalEntryDto.description || '-'}`,
+							description: 'Mirror TMP: jurnal umum',
 							referenceNumber: createJurnalEntryDto.referenceNumber,
 							numberJurnal: mirrorNumbers[index],
 							createdBy: decoded.name || 'System',
