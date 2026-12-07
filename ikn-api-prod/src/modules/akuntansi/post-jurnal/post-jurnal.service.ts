@@ -12,6 +12,25 @@ export class PostJurnalService {
 		const d = new Date(date);
 		return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 	}
+	/**
+	 * Baris jurnal utama yang unitnya sudah punya jurnal mirror sendiri tidak diposting
+	 * dari jurnal utama, supaya saldo unit tersebut tidak terhitung dua kali (utama + mirror).
+	 */
+	private async getRowsToPost<T extends { unitId: string | null }>(
+		client: { journalEntry: { findMany: (args: any) => Promise<any[]> } },
+		journal: { numberJurnal: string | null; unitId: string | null; is_intercompany?: boolean | null },
+		details: T[],
+	): Promise<T[]> {
+		if (journal.is_intercompany || !journal.numberJurnal) return details;
+		const mirrors = await client.journalEntry.findMany({
+			where: { intercompanyReference: journal.numberJurnal, is_intercompany: true },
+			select: { unitId: true },
+		});
+		const mirroredUnitIds = new Set(mirrors.map((m) => m.unitId).filter((u) => u && u !== journal.unitId));
+		if (!mirroredUnitIds.size) return details;
+		return details.filter((d) => !(d.unitId && mirroredUnitIds.has(d.unitId)));
+	}
+
 	async postJournal(journalId: string, decoded: DecodeTokenType) {
 		const journal = await this.prisma.journalEntry.findUnique({
 			where: { id: journalId },
@@ -23,7 +42,8 @@ export class PostJurnalService {
 
 		const period = this.getPeriod(journal.date.toISOString());
 
-		for (const item of journal.details) {
+		const rowsToPost = await this.getRowsToPost(this.prisma, journal, journal.details);
+		for (const item of rowsToPost) {
 			const { accountCode, debit: debitRection, credit: creditDirection, unitId } = item;
 			const existingLedger = await this.prisma.generalLedger.findUnique({
 				where: {
@@ -84,7 +104,8 @@ export class PostJurnalService {
 			});
 			if (!journal) throw new NotFoundException('Journal not found');
 			const period = this.getPeriod(journal.date.toISOString());
-			for (const item of journal.details) {
+			const rowsToRevert = await this.getRowsToPost(trx, journal, journal.details);
+			for (const item of rowsToRevert) {
 				const { accountCode, debit: debitRection, credit: creditDirection, unitId } = item;
 				const debit = debitRection || 0;
 				const credit = creditDirection || 0;
