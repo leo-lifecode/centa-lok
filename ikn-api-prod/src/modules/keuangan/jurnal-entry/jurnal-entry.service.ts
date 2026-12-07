@@ -45,19 +45,17 @@ export class JurnalEntryService {
 
 		return this.prisma.$transaction(
 			async (prismaTrans) => {
-				const mainDetails = details.map((items) => {
-					const isOtherUnit = items.unitId && items.unitId !== headerUnitId;
-					return {
-						debit: items.debit || 0,
-						accountCode: isOtherUnit ? TMP_ACCOUNT : items.accountCode,
-						credit: items.credit || 0,
-						unitId: isOtherUnit ? headerUnitId : items.unitId,
-						creditDollar: items.creditDollar || 0,
-						debitDollar: items.debitDollar || 0,
-						currencyValue: items.currencyValue,
-						...(isOtherUnit ? { description: items.description || 'Sesuaikan Akun' } : {}),
-					};
-				});
+				// Jurnal utama menyimpan semua baris apa adanya (akun & unit sesuai input).
+				const mainDetails = details.map((items) => ({
+					debit: items.debit || 0,
+					accountCode: items.accountCode,
+					credit: items.credit || 0,
+					unitId: items.unitId,
+					creditDollar: items.creditDollar || 0,
+					debitDollar: items.debitDollar || 0,
+					currencyValue: items.currencyValue,
+					description: items.description,
+				}));
 
 				const journalEntry = await prismaTrans.journalEntry.create({
 					data: {
@@ -88,7 +86,7 @@ export class JurnalEntryService {
 						unitId,
 						creditDollar: items.creditDollar || 0,
 						debitDollar: items.debitDollar || 0,
-						description: items.description || '-',
+						description: items.description || 'Sesuaikan Akun',
 					}));
 
 					// Baris penyeimbang '8888' agar mirror seimbang (Rp dan Dollar).
@@ -111,7 +109,7 @@ export class JurnalEntryService {
 					await prismaTrans.journalEntry.create({
 						data: {
 							date: createJurnalEntryDto.date,
-							description: `Mirror TMP: ${createJurnalEntryDto.description || '-'}`,
+							description: 'Mirror TMP: jurnal umum',
 							referenceNumber: createJurnalEntryDto.referenceNumber,
 							numberJurnal: mirrorNumbers[index],
 							createdBy: decoded.name || 'System',
