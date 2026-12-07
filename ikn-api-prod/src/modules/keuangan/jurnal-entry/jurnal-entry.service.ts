@@ -88,7 +88,7 @@ export class JurnalEntryService {
 						unitId,
 						creditDollar: items.creditDollar || 0,
 						debitDollar: items.debitDollar || 0,
-						description: items.description || '-',
+						description: items.description || 'Sesuaikan Akun',
 					}));
 
 					// Baris penyeimbang '8888' agar mirror seimbang (Rp dan Dollar).
