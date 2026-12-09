@@ -64,6 +64,8 @@ interface DataTable {
   date: string | null;
   status: string;
   periode: Dayjs | string;
+  numberJurnal: string;
+  referenceNumber: string;
 }
 type DataIndex = keyof DataTable;
 
@@ -280,11 +282,13 @@ function JournalTable({
       title: 'Nomor Jurnal',
       dataIndex: 'numberJurnal',
       key: 'numberJurnal',
+      ...getColumnSearchProps('numberJurnal'),
     },
     {
       title: 'Referensi',
       dataIndex: 'referenceNumber',
       key: 'referenceNumber',
+      ...getColumnSearchProps('referenceNumber'),
     },
     {
       title: 'Deskripsi',
@@ -440,11 +444,21 @@ const JurnalHeader = () => {
     date: null,
     status: '',
     periode: dayjs().format('YYYY-MM'),
+    numberJurnal: '',
+    referenceNumber: '',
   });
 
   useEffect(() => {
     fetchData();
-  }, [dataTable.totalBalance, dataTable.date, dataTable.status, dataTable.periode, dataTable.page]);
+  }, [
+    dataTable.totalBalance,
+    dataTable.date,
+    dataTable.status,
+    dataTable.periode,
+    dataTable.page,
+    dataTable.numberJurnal,
+    dataTable.referenceNumber,
+  ]);
 
   const fetchData = async () => {
     try {
