@@ -1,4 +1,4 @@
-import { Injectable, Scope } from '@nestjs/common';
+import { Injectable, NotFoundException, Scope } from '@nestjs/common';
 import { DecodeTokenType } from '@src/modules/auth/authentikasi/authentikasi.controller';
 import { PrismaService } from '@src/modules/common/prisma.service';
 import { nowWIBString } from '@src/shared/utils/glolabalFunc';
@@ -807,8 +807,15 @@ export class InvoiceService {
 		return this.findOne(id);
 	}
 
-	remove(id: string) {
-		const uuid = crypto.randomUUID();
+	async remove(id: string) {
+		const invoice = await this.prisma.invoice.findUnique({
+			where: { id },
+			select: { id: true, typeInvoice: true, deletedAt: true },
+		});
+
+		if (!invoice || invoice.deletedAt) {
+			throw new NotFoundException('Invoice tidak ditemukan');
+		}
 
 		return this.prisma.invoice.update({
 			where: {
@@ -816,7 +823,9 @@ export class InvoiceService {
 			},
 			data: {
 				deletedAt: nowWIBString(),
-				invoiceNumber: uuid,
+				invoiceNumber: crypto.randomUUID(),
+				// Invoice RN: lepaskan relasi ke SPB agar SPB bisa dihapus (FK Invoice.spbId = RESTRICT)
+				...(invoice.typeInvoice === 'RN' && { spbId: null }),
 			},
 		});
 	}

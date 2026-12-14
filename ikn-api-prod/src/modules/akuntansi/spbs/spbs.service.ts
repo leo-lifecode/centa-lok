@@ -1007,35 +1007,41 @@ export class SpbsService {
 			const spb = await tx.sPB.findUnique({
 				where: { id },
 				include: {
-					itemsSPB: true,
+					invoice: { where: { deletedAt: null }, select: { id: true } },
+					invoiceEkspor: { select: { id: true } },
+					InvoiceDetail: { select: { id: true } },
+					journalEntry: { select: { id: true, isPosted: true, deletedAt: true } },
 				},
 			});
 			if (!spb) {
 				throw new NotFoundException('SPB tidak ditemukan');
 			}
-			await tx.inventoryTransaction.deleteMany({
-				where: {
-					sourceId: spb.id,
-				},
-			});
-			await tx.itemsSPB.deleteMany({
-				where: {
-					spbId: spb.id,
-				},
-			});
-			await tx.sPB.delete({
-				where: {
-					id: spb.id,
-				},
-			});
-			await tx.deliveryOrder.update({
-				where: {
-					id: spb.deliveryOrderId,
-				},
-				data: {
-					selectionStatus: 'NOT_SELECTED',
-				},
-			});
+
+			if (spb.invoice.length > 0 || spb.invoiceEkspor || spb.InvoiceDetail.length > 0) {
+				throw new BadRequestException('SPB masih memiliki invoice. Hapus invoice terlebih dahulu.');
+			}
+			if (spb.journalEntry.some((j) => j.isPosted && !j.deletedAt)) {
+				throw new BadRequestException('SPB memiliki jurnal yang sudah diposting. Revert jurnal terlebih dahulu.');
+			}
+
+			// Jurnal otomatis SPB (DRAFT) ikut dihapus agar tidak menjadi data yatim
+			const journalIds = spb.journalEntry.map((j) => j.id);
+			if (journalIds.length > 0) {
+				await tx.journalEntryDetail.deleteMany({ where: { journalEntryId: { in: journalIds } } });
+				await tx.journalEntry.deleteMany({ where: { id: { in: journalIds } } });
+			}
+
+			await tx.sPBTax.deleteMany({ where: { spbId: spb.id } });
+			await tx.inventoryTransaction.deleteMany({ where: { sourceId: spb.id } });
+			await tx.itemsSPB.deleteMany({ where: { spbId: spb.id } });
+			await tx.sPB.delete({ where: { id: spb.id } });
+
+			if (spb.deliveryOrderId) {
+				await tx.deliveryOrder.update({
+					where: { id: spb.deliveryOrderId },
+					data: { selectionStatus: 'NOT_SELECTED' },
+				});
+			}
 
 			return {
 				message: 'SPB berhasil dihapus',
