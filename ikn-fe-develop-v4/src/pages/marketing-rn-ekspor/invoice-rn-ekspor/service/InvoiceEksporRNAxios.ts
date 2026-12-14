@@ -84,7 +84,7 @@ export const fetchDataInvoiceById = async (
 
 export const delInvoice = async (id: string) => {
   try {
-    const result = await api.delete(`/api/v1/marketing/invoice/${id}`);
+    const result = await api.delete(`/api/v1/marketing/invoice-ekspor/${id}`);
     if (![200, 201].includes(result.status)) {
       throw new Error('Terjadi kesalahan');
     }
