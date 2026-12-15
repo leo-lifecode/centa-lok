@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, Scope } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Scope } from '@nestjs/common';
 import { DecodeTokenType } from '@src/modules/auth/authentikasi/authentikasi.controller';
 import { PrismaService } from '@src/modules/common/prisma.service';
 import dayjs from 'dayjs';
@@ -197,6 +197,12 @@ export class BankAccountService {
 		const fiscalYear = dayjs(updateBankAccountDto.date).year();
 
 		return this.prisma.$transaction(async (tx) => {
+			const current = await tx.bankAccount.findUnique({ where: { id }, select: { isPosted: true } });
+			if (!current) throw new NotFoundException('Akun bank tidak ditemukan');
+			if (current.isPosted === 'Y') {
+				throw new BadRequestException('Akun bank sudah diposting, tidak dapat diubah. Revert dulu.');
+			}
+
 			await tx.openingBankDetails.deleteMany({
 				where: { headerId: id },
 			});
@@ -232,6 +238,12 @@ export class BankAccountService {
 
 	remove(id: string) {
 		return this.prisma.$transaction(async (tx) => {
+			const current = await tx.bankAccount.findUnique({ where: { id }, select: { isPosted: true } });
+			if (!current) throw new NotFoundException('Akun bank tidak ditemukan');
+			if (current.isPosted === 'Y') {
+				throw new BadRequestException('Akun bank sudah diposting, tidak dapat dihapus. Revert dulu.');
+			}
+
 			await tx.openingBankDetails.deleteMany({
 				where: { headerId: id },
 			});
@@ -249,6 +261,9 @@ export class BankAccountService {
 				include: { OpeningBankDetails: true },
 			});
 			if (!dataBank) throw new NotFoundException('Opening not found');
+			if (dataBank.isPosted !== 'Y') {
+				throw new BadRequestException('Akun bank belum diposting atau sudah di-revert.');
+			}
 			const period = this.getPeriod(dataBank.date.toISOString());
 			for (const item of dataBank.OpeningBankDetails) {
 				const { accountCode, debit: debitRection, credit: creditDirection, unitId } = item;
@@ -283,43 +298,21 @@ export class BankAccountService {
 	}
 
 	async postOpeningBalance(id: string, decoded: DecodeTokenType) {
-		const dataBank = await this.prisma.bankAccount.findUnique({
-			where: { id },
-			include: { OpeningBankDetails: true },
-		});
-		if (!dataBank) throw new NotFoundException('Journal not found');
-
-		const period = this.getPeriod(dataBank.date.toISOString());
-
-		for (const item of dataBank.OpeningBankDetails) {
-			const { accountCode, debit: debitRection, credit: creditDirection } = item;
-			const existingLedger = await this.prisma.generalLedger.findUnique({
-				where: {
-					unit_accountCode_periode: {
-						accountCode,
-						period,
-						unitId: dataBank.unitId,
-					},
-				},
+		return this.prisma.$transaction(async (tx) => {
+			const dataBank = await tx.bankAccount.findUnique({
+				where: { id },
+				include: { OpeningBankDetails: true },
 			});
-			const debit = debitRection || 0;
-			const credit = creditDirection || 0;
+			if (!dataBank) throw new NotFoundException('Journal not found');
+			if (dataBank.isPosted === 'Y') {
+				throw new BadRequestException('Akun bank sudah diposting.');
+			}
 
-			if (!existingLedger) {
-				await this.prisma.generalLedger.create({
-					data: {
-						accountCode,
-						period,
-						openingCredit: credit,
-						openingDebit: debit,
-						debitTotal: 0,
-						creditTotal: 0,
-						staffId: decoded.id,
-						unitId: dataBank.unitId,
-					},
-				});
-			} else {
-				await this.prisma.generalLedger.update({
+			const period = this.getPeriod(dataBank.date.toISOString());
+
+			for (const item of dataBank.OpeningBankDetails) {
+				const { accountCode, debit: debitRection, credit: creditDirection } = item;
+				const existingLedger = await tx.generalLedger.findUnique({
 					where: {
 						unit_accountCode_periode: {
 							accountCode,
@@ -327,20 +320,47 @@ export class BankAccountService {
 							unitId: dataBank.unitId,
 						},
 					},
-					data: {
-						openingDebit: { increment: debit },
-						openingCredit: { increment: credit },
-					},
 				});
+				const debit = debitRection || 0;
+				const credit = creditDirection || 0;
+
+				if (!existingLedger) {
+					await tx.generalLedger.create({
+						data: {
+							accountCode,
+							period,
+							openingCredit: credit,
+							openingDebit: debit,
+							debitTotal: 0,
+							creditTotal: 0,
+							staffId: decoded.id,
+							unitId: dataBank.unitId,
+						},
+					});
+				} else {
+					await tx.generalLedger.update({
+						where: {
+							unit_accountCode_periode: {
+								accountCode,
+								period,
+								unitId: dataBank.unitId,
+							},
+						},
+						data: {
+							openingDebit: { increment: debit },
+							openingCredit: { increment: credit },
+						},
+					});
+				}
 			}
-		}
 
-		// Mark journal as posted
-		await this.prisma.bankAccount.update({
-			where: { id },
-			data: { isPosted: 'Y' },
+			// Mark journal as posted
+			await tx.bankAccount.update({
+				where: { id },
+				data: { isPosted: 'Y' },
+			});
+
+			return { message: 'Journal posted successfully', id };
 		});
-
-		return { message: 'Journal posted successfully', id };
 	}
 }

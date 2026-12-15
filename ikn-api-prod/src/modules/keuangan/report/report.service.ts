@@ -846,8 +846,9 @@ export class ReportService {
 		const { startDate, endDate, unitId } = query;
 		const accountTypes = await this.prisma.accountType.findMany();
 
-		let journalWhere: any = {};
-		let openingWhere: any = {};
+		// Filter dasar SELALU dipasang (jurnal Draft/Revert/terhapus tidak boleh ikut), tanggal hanya bila ada.
+		const baseJournal: any = { isPosted: true, isRevert: 'N', deletedAt: null };
+		const baseOpening: any = { status: 'confirmed', isRevert: 'N', deletedAt: null };
 		const bankAccountWhere: any = { deletedAt: null };
 
 		// Period selalu diturunkan dari startDate (format YYYY-MM), contoh: "2026-01"
@@ -857,25 +858,12 @@ export class ReportService {
 		if (startDate && endDate) {
 			const start = dayjs(startDate).startOf('day').toDate();
 			const end = dayjs(endDate).endOf('day').toDate();
-
-			journalWhere = {
-				journalEntry: {
-					date: { gte: start, lte: end },
-					isPosted: true,
-					isRevert: 'N',
-					deletedAt: null,
-				},
-			};
-
-			openingWhere = {
-				header: {
-					date: { gte: start, lte: end },
-					status: 'confirmed',
-					isRevert: 'N',
-					deletedAt: null,
-				},
-			};
+			baseJournal.date = { gte: start, lte: end };
+			baseOpening.date = { gte: start, lte: end };
 		}
+
+		let journalWhere: any = { journalEntry: baseJournal };
+		let openingWhere: any = { header: baseOpening };
 
 		if (period) {
 			bankAccountWhere.period = period;
