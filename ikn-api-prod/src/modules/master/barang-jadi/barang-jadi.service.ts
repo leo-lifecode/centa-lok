@@ -313,6 +313,7 @@ export class BarangJadiService {
 						productId: product.finishedGoodId,
 						transactionType: 'IN',
 						unit: product.unit,
+						deletedAt: null,
 						...dateFilter,
 					},
 				});
@@ -325,6 +326,7 @@ export class BarangJadiService {
 						productId: product.finishedGoodId,
 						transactionType: 'OUT',
 						unit: product.unit,
+						deletedAt: null,
 						...dateFilter,
 					},
 				});

@@ -66,12 +66,14 @@ export class PurchaseOrderTaxService {
 			const data = await tx.sPBTax.findMany({
 				where: {
 					spbId: createPurchaseOrderTaxDto.spbId,
+					deletedAt: null,
 				},
 			});
 
 			const dataSPB = await tx.sPB.findUnique({
 				where: {
 					id: createPurchaseOrderTaxDto.spbId,
+					deletedAt: null,
 				},
 			});
 
@@ -153,6 +155,7 @@ export class PurchaseOrderTaxService {
 				const spbItemCount = await tx.sPB.findMany({
 					where: {
 						purchaseOrderId: createPurchaseOrderTaxDto.purchaseOrderId,
+						deletedAt: null,
 					},
 					include: {
 						spbTax: true,
@@ -241,6 +244,7 @@ export class PurchaseOrderTaxService {
 			const spbItemCount = await tx.sPB.findMany({
 				where: {
 					purchaseOrderId: createPurchaseOrderTaxDto.purchaseOrderId,
+					deletedAt: null,
 				},
 				include: {
 					spbTax: true,

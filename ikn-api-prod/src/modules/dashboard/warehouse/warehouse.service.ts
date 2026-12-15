@@ -214,7 +214,7 @@ export class WarehouseService {
 	async getInventoryRawData(dto: InventoryFilterDto) {
 		const { productId, startDate, endDate, unitId } = dto;
 
-		const where: any = {};
+		const where: any = { deletedAt: null };
 
 		// Filter berdasarkan productId (optional)
 		if (productId) {
