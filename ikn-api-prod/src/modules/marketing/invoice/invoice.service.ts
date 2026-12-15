@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, Scope } from '@nestjs/common';
+import { Injectable, Scope } from '@nestjs/common';
 import { DecodeTokenType } from '@src/modules/auth/authentikasi/authentikasi.controller';
 import { PrismaService } from '@src/modules/common/prisma.service';
 import { nowWIBString } from '@src/shared/utils/glolabalFunc';
@@ -810,12 +810,25 @@ export class InvoiceService {
 	async remove(id: string) {
 		const invoice = await this.prisma.invoice.findUnique({
 			where: { id },
-			select: { id: true, typeInvoice: true, deletedAt: true },
+			select: { typeInvoice: true },
 		});
 
-		if (!invoice || invoice.deletedAt) {
-			throw new NotFoundException('Invoice tidak ditemukan');
+		// Invoice RN: soft delete + lepaskan relasi ke SPB agar SPB bisa dihapus (FK Invoice.spbId = RESTRICT)
+		if (invoice?.typeInvoice === 'RN') {
+			return this.prisma.invoice.update({
+				where: {
+					id,
+				},
+				data: {
+					deletedAt: nowWIBString(),
+					invoiceNumber: crypto.randomUUID(),
+					spbId: null,
+				},
+			});
 		}
+
+		// Selain invoice RN: perilaku lama (soft delete saja)
+		const uuid = crypto.randomUUID();
 
 		return this.prisma.invoice.update({
 			where: {
@@ -823,9 +836,7 @@ export class InvoiceService {
 			},
 			data: {
 				deletedAt: nowWIBString(),
-				invoiceNumber: crypto.randomUUID(),
-				// Invoice RN: lepaskan relasi ke SPB agar SPB bisa dihapus (FK Invoice.spbId = RESTRICT)
-				...(invoice.typeInvoice === 'RN' && { spbId: null }),
+				invoiceNumber: uuid,
 			},
 		});
 	}
