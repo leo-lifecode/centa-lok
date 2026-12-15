@@ -24,7 +24,7 @@ export class ReportService {
 		const skip = (page - 1) * limit;
 		const take = +limit;
 
-		const whereCondition: any = { deletedAt: null };
+		const whereCondition: any = {};
 
 		if (orderNumber) {
 			whereCondition.orderNumber = {
