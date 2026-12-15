@@ -75,11 +75,16 @@ export class RawMaterialService {
 	async createIssue(createRawMaterialDto: CreateRawMaterialIssueDto, decoded: DecodeTokenType) {
 		return this.prisma.$transaction(
 			async (tx) => {
-				// 1. Validasi item pengeluaran
+				// =====================================================
+				// 1. Validasi item pengeluaran.
+				// =====================================================
 				if (!createRawMaterialDto.items || createRawMaterialDto.items.length === 0) {
 					throw new BadRequestException('Item pengeluaran barang mentah wajib diisi');
 				}
 
+				// =====================================================
+				// 2. Validasi quantity dan nilai satuan.
+				// =====================================================
 				for (const item of createRawMaterialDto.items) {
 					if (!Number.isFinite(Number(item.quantity)) || Number(item.quantity) <= 0) {
 						throw new BadRequestException('Quantity harus lebih besar dari nol');
@@ -90,21 +95,14 @@ export class RawMaterialService {
 					}
 				}
 
-				// 2. Cari mapping jurnal pengeluaran
-				const mappings = await tx.accountMapping.findFirst({
-					where: {
-						module: Module.ISSUE,
-						transactionType: TransactionTypeMapping.MATERIAL_ISSUE,
-						deletedAt: null,
-					},
-				});
+				// =====================================================
+				// 3. Simpan header dan detail pengeluaran.
+				// =====================================================
+				// CREATE hanya menyimpan data pengeluaran.
+				// Belum membuat jurnal.
+				// Belum mengurangi stok.
+				// Belum mengubah General Ledger.
 
-				if (!mappings) {
-					throw new NotFoundException('Mapping jurnal pengeluaran tidak ditemukan');
-				}
-
-				// 3. Simpan header dan item pengeluaran.
-				// Tidak mengurangi stok pada tahap Add.
 				const issue = await tx.rawMaterialIssue.create({
 					data: {
 						documentCode: createRawMaterialDto.documentCode,
@@ -113,6 +111,10 @@ export class RawMaterialService {
 						keterangan: createRawMaterialDto.keterangan,
 						noBppTerakhir: '-',
 						diPergunakan: createRawMaterialDto.diPergunakan,
+						unitId: decoded.unitId,
+						// Status awal pengeluaran.
+						status: 'DRAFT',
+
 						items: {
 							create: createRawMaterialDto.items.map((item) => ({
 								masterRawMaterialId: item.masterRawMaterialId,
@@ -124,62 +126,17 @@ export class RawMaterialService {
 						},
 					},
 					include: {
-						items: true,
-					},
-				});
-
-				// 4. Siapkan detail jurnal.
-				// Detail jurnal disimpan sebagai draft dan belum diposting.
-				const journalDetails = createRawMaterialDto.items
-					.map((item) => {
-						const total = Number(item.quantity) * Number(item.nilaiSatuan);
-
-						return [
-							{
-								accountCode: mappings.accountCode,
-								debit: total,
-								credit: 0,
-								unitId: decoded.unitId,
-								description: 'sesuaikan account',
+						items: {
+							where: {
+								deletedAt: null,
 							},
-							{
-								accountCode: item.accountCode,
-								debit: 0,
-								credit: total,
-								unitId: decoded.unitId,
-								description: item.accountName,
-							},
-						];
-					})
-					.flat();
-
-				// 5. Buat nomor jurnal
-				const numberJurnal = await this.createJournal();
-
-				// 6. Simpan jurnal dalam status DRAFT.
-				// isPosted, status, dan isRevert menggunakan default
-				// dari schema Prisma: false, DRAFT, dan N.
-				await tx.journalEntry.create({
-					data: {
-						staffId: decoded.id,
-						module: 'PURCHASE',
-						createdBy: 'System',
-						description: 'Proses Produksi',
-						referenceNumber: createRawMaterialDto.documentCode,
-						numberJurnal,
-						rawMaterialIssueId: issue.id,
-						date: createRawMaterialDto.date,
-						unitId: decoded.unitId,
-						details: {
-							create: journalDetails,
 						},
 					},
 				});
 
-				// 7. Kembalikan data pengeluaran yang baru disimpan.
-				// Tidak membuat InventoryTransaction OUT.
-				// Tidak mengubah StockSummary.
-				// Tidak menambah saldo GeneralLedger.
+				// =====================================================
+				// 4. Kembalikan data pengeluaran.
+				// =====================================================
 				return issue;
 			},
 			{
@@ -274,7 +231,7 @@ export class RawMaterialService {
 		};
 	}
 
-	async findAllIssue(query: GetMaterialDto) {
+	async findAllIssue(query: GetMaterialDto, decoded: DecodeTokenType) {
 		const { page = 1, limit = 10, sortBy, sortOrder, date, documentNumber, documentNo, supplier, documentCode } = query;
 
 		const orderBy = this.helperGlobal.buildOrderBy(sortBy, sortOrder);
@@ -285,6 +242,10 @@ export class RawMaterialService {
 		const whereCondition: any = {
 			deletedAt: null,
 		};
+
+		if (!(decoded.isRoot === 'Y' || decoded.isPusat)) {
+			whereCondition.unitId = decoded.unitId;
+		}
 
 		if (documentCode) {
 			whereCondition.documentCode = {
@@ -450,22 +411,58 @@ export class RawMaterialService {
 		return this.prisma.$transaction(
 			async (tx) => {
 				// =====================================================
-				// 1. Ambil data pengeluaran dan jurnal aktif.
+				// 1. Klaim dokumen agar tidak terjadi double posting.
+				// =====================================================
+				const claim = await tx.rawMaterialIssue.updateMany({
+					where: {
+						id,
+						deletedAt: null,
+						status: 'DRAFT',
+					},
+					data: {
+						status: 'POSTING',
+					},
+				});
+
+				if (claim.count !== 1) {
+					const existing = await tx.rawMaterialIssue.findFirst({
+						where: {
+							id,
+							deletedAt: null,
+						},
+						select: {
+							id: true,
+							status: true,
+						},
+					});
+
+					if (!existing) {
+						throw new NotFoundException('Pengeluaran barang mentah tidak ditemukan');
+					}
+
+					throw new BadRequestException(`Pengeluaran tidak dapat diposting. Status saat ini: ${existing.status}`);
+				}
+
+				// =====================================================
+				// 2. Ambil dokumen dan detail pengeluaran.
 				// =====================================================
 				const issue = await tx.rawMaterialIssue.findFirst({
 					where: {
 						id,
 						deletedAt: null,
+						status: 'POSTING',
 					},
 					include: {
 						items: {
 							where: {
 								deletedAt: null,
 							},
-						},
-						journalEntry: {
-							where: {
-								deletedAt: null,
+							include: {
+								masterRawMaterial: {
+									include: {
+										account: true,
+									},
+								},
 							},
 						},
 					},
@@ -475,96 +472,58 @@ export class RawMaterialService {
 					throw new NotFoundException('Pengeluaran barang mentah tidak ditemukan');
 				}
 
-				const journal = issue.journalEntry[0];
-
-				if (!journal) {
-					throw new NotFoundException('Jurnal pengeluaran tidak ditemukan');
-				}
-
-				// =====================================================
-				// 2. Validasi akses unit.
-				// =====================================================
-				if (!(decoded.isRoot === 'Y' || decoded.isPusat) && journal.unitId !== decoded.unitId) {
-					throw new BadRequestException('Tidak memiliki akses ke unit transaksi ini');
-				}
-
-				// =====================================================
-				// 3. Validasi status transaksi.
-				// =====================================================
-				if (journal.isPosted) {
-					throw new BadRequestException('Jurnal sudah diposting');
-				}
-
-				// Kondisi 1: Transaksi baru.
-				const isDraft = journal.isRevert === 'N' && journal.status === 'DRAFT';
-
-				// Kondisi 2: Transaksi sudah direvert.
-				const isReverted = journal.isRevert === 'Y' && journal.status === 'CANCELLED';
-
-				// Hanya DRAFT dan REVERTED yang boleh diposting.
-				if (!isDraft && !isReverted) {
-					throw new BadRequestException(`Jurnal tidak dapat diposting. Status saat ini: ${journal.status}`);
-				}
-
 				if (!issue.items || issue.items.length === 0) {
 					throw new BadRequestException('Item pengeluaran barang mentah wajib diisi');
 				}
 
 				// =====================================================
-				// 4. Klaim jurnal untuk mencegah POST ganda.
+				// 3. Validasi akses unit.
 				// =====================================================
-				// DRAFT dan REVERTED sama-sama boleh melakukan POST.
-				// Update dilakukan secara kondisional agar dua request
-				// POST bersamaan tidak memproses jurnal yang sama.
-				const claim = await tx.journalEntry.updateMany({
-					where: {
-						id: journal.id,
-						deletedAt: null,
-						isPosted: false,
-						OR: [
-							{
-								isRevert: 'N',
-								status: 'DRAFT',
-							},
-							{
-								isRevert: 'Y',
-								status: 'CANCELLED',
-							},
-						],
-					},
-					data: {
-						isPosted: true,
-					},
-				});
-
-				if (claim.count !== 1) {
-					throw new BadRequestException('Jurnal sedang diproses atau sudah diposting');
-				}
-
-				// Ambil ulang jurnal beserta detail yang masih aktif.
-				const activeJournal = await tx.journalEntry.findFirst({
-					where: {
-						id: journal.id,
-						deletedAt: null,
-						isPosted: true,
-					},
-					include: {
-						details: {
-							where: {
-								deletedAt: null,
-							},
-						},
-					},
-				});
-
-				if (!activeJournal) {
-					throw new NotFoundException('Data jurnal tidak ditemukan');
+				if (!(decoded.isRoot === 'Y' || decoded.isPusat) && issue.unitId !== decoded.unitId) {
+					throw new BadRequestException('Tidak memiliki akses ke unit transaksi ini');
 				}
 
 				// =====================================================
-				// 5. Validasi periode akuntansi.
+				// 4. Pastikan belum ada jurnal aktif.
 				// =====================================================
-				const period = new Date(activeJournal.date).toISOString().slice(0, 7);
+				const existingJournal = await tx.journalEntry.findFirst({
+					where: {
+						rawMaterialIssueId: issue.id,
+						deletedAt: null,
+					},
+					select: {
+						id: true,
+					},
+				});
+
+				if (existingJournal) {
+					throw new BadRequestException('Jurnal pengeluaran sudah tersedia. Posting tidak dapat dilakukan kembali.');
+				}
+
+				// =====================================================
+				// 5. Pastikan belum ada transaksi inventory aktif.
+				// =====================================================
+				const existingInventory = await tx.inventoryTransactionBarangMentah.findFirst({
+					where: {
+						sourceId: issue.id,
+						source: 'bahan produksi',
+						transactionType: 'OUT',
+						deletedAt: null,
+						revertedAt: null, // Hanya blokir OUT yang belum di-revert
+					},
+					select: {
+						id: true,
+					},
+				});
+
+				if (existingInventory) {
+					throw new BadRequestException('Transaksi stok pengeluaran sudah tersedia.');
+				}
+
+				// =====================================================
+				// 6. Validasi periode akuntansi.
+				// =====================================================
+				const period = new Date(issue.date).toISOString().slice(0, 7);
 
 				const accountingPeriod = await tx.accountingPeriod.findUnique({
 					where: {
@@ -577,13 +536,30 @@ export class RawMaterialService {
 				}
 
 				// =====================================================
-				// 6. Validasi dan agregasi item pengeluaran.
+				// 7. Ambil mapping jurnal pengeluaran.
 				// =====================================================
-				const aggregatedItems = new Map<
+				const mapping = await tx.accountMapping.findFirst({
+					where: {
+						module: Module.ISSUE,
+						transactionType: TransactionTypeMapping.MATERIAL_ISSUE,
+						deletedAt: null,
+					},
+				});
+
+				if (!mapping) {
+					throw new NotFoundException('Mapping jurnal pengeluaran barang mentah tidak ditemukan');
+				}
+
+				// =====================================================
+				// 8. Validasi dan gabungkan item berdasarkan produk.
+				// =====================================================
+				const itemsByProduct = new Map<
 					string,
 					{
 						quantity: number;
 						satuan: string;
+						accountCode: string;
+						accountName: string;
 					}
 				>();
 
@@ -591,125 +567,46 @@ export class RawMaterialService {
 					const quantity = Number(item.quantity);
 
 					if (!Number.isFinite(quantity) || quantity <= 0) {
-						throw new BadRequestException('Quantity harus lebih besar dari nol');
+						throw new BadRequestException(`Quantity tidak valid untuk bahan ${item.masterRawMaterialId}`);
+					}
+
+					if (!item.masterRawMaterial) {
+						throw new NotFoundException(`Master barang mentah tidak ditemukan: ${item.masterRawMaterialId}`);
+					}
+
+					if (!item.masterRawMaterial.accountCode || !item.masterRawMaterial.account) {
+						throw new BadRequestException(`Akun persediaan tidak ditemukan untuk bahan ${item.masterRawMaterialId}`);
 					}
 
 					const productId = item.masterRawMaterialId;
-
-					const current = aggregatedItems.get(productId);
+					const current = itemsByProduct.get(productId);
 
 					if (current) {
 						current.quantity += quantity;
 					} else {
-						aggregatedItems.set(productId, {
+						itemsByProduct.set(productId, {
 							quantity,
 							satuan: item.satuan,
+							accountCode: item.masterRawMaterial.accountCode,
+							accountName: item.masterRawMaterial.account.name,
 						});
 					}
 				}
 
 				// =====================================================
-				// 7. Validasi keseimbangan jurnal.
+				// 9. Validasi stok dan hitung nilai pengeluaran.
 				// =====================================================
-				if (!activeJournal.details || activeJournal.details.length === 0) {
-					throw new BadRequestException('Detail jurnal tidak ditemukan');
-				}
+				const stockUpdates: Array<{
+					productId: string;
+					quantity: number;
+					satuan: string;
+					currentStock: number;
+					currentAverage: number;
+					stockAfter: number;
+					totalValue: number;
+				}> = [];
 
-				let totalDebit = 0;
-				let totalCredit = 0;
-
-				for (const detail of activeJournal.details) {
-					const debit = Number(detail.debit);
-					const credit = Number(detail.credit);
-
-					if (!Number.isFinite(debit) || !Number.isFinite(credit) || debit < 0 || credit < 0) {
-						throw new BadRequestException('Nilai debit atau kredit jurnal tidak valid');
-					}
-
-					if (!detail.accountCode) {
-						throw new BadRequestException('Kode akun jurnal tidak ditemukan');
-					}
-
-					totalDebit += debit;
-					totalCredit += credit;
-				}
-
-				if (totalDebit <= 0 || totalCredit <= 0 || Math.abs(totalDebit - totalCredit) > 0.000001) {
-					throw new BadRequestException(`Jurnal tidak seimbang. Debit: ${totalDebit}, Kredit: ${totalCredit}`);
-				}
-
-				// =====================================================
-				// 8. Ambil riwayat inventory dokumen ini.
-				// =====================================================
-				const inventoryHistory = await tx.inventoryTransactionBarangMentah.findMany({
-					where: {
-						sourceId: issue.id,
-						deletedAt: null,
-						source: {
-							in: ['bahan produksi', 'revert pengeluaran bahan produksi'],
-						},
-					},
-					select: {
-						productId: true,
-						quantity: true,
-						transactionType: true,
-						source: true,
-					},
-				});
-
-				const stockHistory = new Map<
-					string,
-					{
-						out: number;
-						reverted: number;
-					}
-				>();
-
-				for (const history of inventoryHistory) {
-					const current = stockHistory.get(history.productId) ?? {
-						out: 0,
-						reverted: 0,
-					};
-
-					if (history.source === 'bahan produksi' && history.transactionType === 'OUT') {
-						current.out += Number(history.quantity);
-					}
-
-					if (history.source === 'revert pengeluaran bahan produksi' && history.transactionType === 'IN') {
-						current.reverted += Number(history.quantity);
-					}
-
-					stockHistory.set(history.productId, current);
-				}
-
-				// =====================================================
-				// 9. Proses pengurangan stok.
-				// =====================================================
-				for (const [productId, item] of aggregatedItems) {
-					const history = stockHistory.get(productId) ?? {
-						out: 0,
-						reverted: 0,
-					};
-
-					// Hitung OUT yang belum dikembalikan.
-					const outstandingOut = history.out - history.reverted;
-
-					if (outstandingOut < -0.000001) {
-						throw new BadRequestException(`Riwayat stok tidak valid untuk bahan: ${productId}`);
-					}
-
-					// Kompatibilitas data lama:
-					// Jika OUT sebelumnya masih berlaku dan quantity-nya
-					// sama dengan detail transaksi, jangan kurangi stok lagi.
-					if (outstandingOut > 0.000001) {
-						if (Math.abs(outstandingOut - item.quantity) > 0.000001) {
-							throw new BadRequestException(`Jumlah OUT tidak sesuai dengan detail pengeluaran untuk bahan: ${productId}`);
-						}
-
-						continue;
-					}
-
-					// Ambil ringkasan stok.
+				for (const [productId, item] of itemsByProduct) {
 					const summary = await tx.stockSummaryBarangMentah.findUnique({
 						where: {
 							productId,
@@ -721,89 +618,222 @@ export class RawMaterialService {
 					}
 
 					const currentStock = Number(summary.stock);
+					const currentAverage = Number(summary.averageCost);
 
-					if (!Number.isFinite(currentStock) || currentStock < item.quantity) {
-						throw new BadRequestException(`Stok tidak cukup untuk bahan baku: ${productId}`);
+					if (!Number.isFinite(currentStock) || !Number.isFinite(currentAverage) || currentStock < 0 || currentAverage < 0) {
+						throw new BadRequestException(`Ringkasan stok atau harga rata-rata tidak valid untuk bahan: ${productId}`);
 					}
 
-					const stockAfter = currentStock - item.quantity;
+					if (currentStock + 0.000001 < item.quantity) {
+						throw new BadRequestException(
+							`Stok tidak cukup untuk bahan ${productId}. Stok tersedia: ${currentStock}, jumlah pengeluaran: ${item.quantity}`,
+						);
+					}
 
-					// Catat transaksi inventory OUT.
+					const stockAfter = Math.max(0, currentStock - item.quantity);
+
+					// Nilai pengeluaran menggunakan harga rata-rata persediaan.
+					const totalValue = item.quantity * currentAverage;
+
+					stockUpdates.push({
+						productId,
+						quantity: item.quantity,
+						satuan: item.satuan,
+						currentStock,
+						currentAverage,
+						stockAfter,
+						totalValue,
+					});
+				}
+
+				// =====================================================
+				// 10. Siapkan detail jurnal.
+				//
+				// Debit  : Akun mapping pengeluaran.
+				// Kredit : Akun persediaan barang mentah.
+				//
+				// Jurnal hanya dibuat sebagai DRAFT.
+				// Tidak mengubah General Ledger.
+				// =====================================================
+				const journalDetails = stockUpdates.flatMap((item) => {
+					const product = itemsByProduct.get(item.productId)!;
+
+					return [
+						{
+							accountCode: mapping.accountCode,
+							debit: item.totalValue,
+							credit: 0,
+							unitId: issue.unitId,
+							description: issue.keterangan,
+						},
+						{
+							accountCode: product.accountCode,
+							debit: 0,
+							credit: item.totalValue,
+							unitId: issue.unitId,
+							description: product.accountName,
+						},
+					];
+				});
+
+				// =====================================================
+				// 11. Validasi seluruh kode akun jurnal.
+				// =====================================================
+				// =====================================================
+				// 11. Validasi seluruh kode akun jurnal.
+				// Akun 8888 tetap dapat digunakan meskipun soft-delete.
+				// Akun lainnya wajib aktif (deletedAt = null).
+				// =====================================================
+				const accountCodes = [...new Set(journalDetails.map((detail) => detail.accountCode))];
+
+				// 1. Ambil akun yang masih aktif.
+				const activeAccounts = await tx.account.findMany({
+					where: {
+						code: {
+							in: accountCodes,
+						},
+						deletedAt: null,
+					},
+					select: {
+						code: true,
+					},
+				});
+
+				// 2. Ambil akun 8888 langsung dari database.
+				// Raw SQL digunakan untuk melewati filter soft-delete Prisma.
+				const specialAccount = await tx.$queryRaw<Array<{ code: string }>>`
+    SELECT "code"
+    FROM "Account"
+    WHERE "code" = '8888'
+    LIMIT 1
+`;
+
+
+				// 3. Gabungkan akun aktif dan pengecualian akun 8888.
+				const validAccountCodes = new Set([
+					...activeAccounts.map((account) => account.code),
+					...specialAccount.map((account) => account.code),
+				]);
+
+				// 4. Validasi kode akun jurnal.
+				const missingAccounts = accountCodes.filter((code) => !validAccountCodes.has(code));
+
+				if (missingAccounts.length > 0) {
+					throw new BadRequestException({
+						message: 'Akun jurnal tidak ditemukan',
+						accountCodes: missingAccounts,
+					});
+				}
+
+				// =====================================================
+				// 12. Buat transaksi inventory OUT.
+				// =====================================================
+				for (const item of stockUpdates) {
 					await tx.inventoryTransactionBarangMentah.create({
 						data: {
-							productId,
-							unitId: activeJournal.unitId,
+							productId: item.productId,
+							unitId: issue.unitId,
 							transactionType: 'OUT',
 							quantity: item.quantity,
 							satuan: item.satuan,
-							nilaiSatuan: Number(summary.averageCost),
+							nilaiSatuan: item.currentAverage,
 							source: 'bahan produksi',
 							sourceId: issue.id,
-							stockAfter,
-							averageCostAfter: summary.averageCost,
-							transactionDate: activeJournal.date,
+							stockAfter: item.stockAfter,
+							averageCostAfter: item.currentAverage,
+							transactionDate: issue.date,
 						},
 					});
 
-					// Perbarui ringkasan stok.
+					// =================================================
+					// 13. Kurangi stok pada Stock Summary.
+					// =================================================
 					await tx.stockSummaryBarangMentah.update({
 						where: {
-							productId,
+							productId: item.productId,
 						},
 						data: {
-							stock: stockAfter,
-							transactionDate: activeJournal.date,
+							stock: item.stockAfter,
+							transactionDate: issue.date,
 						},
 					});
 				}
 
 				// =====================================================
-				// 10. Posting jurnal ke General Ledger.
+				// 14. Buat nomor jurnal.
 				// =====================================================
-				for (const detail of activeJournal.details) {
-					const debit = Number(detail.debit);
-					const credit = Number(detail.credit);
+				const numberJurnal = await this.createJournal();
 
-					await tx.generalLedger.upsert({
-						where: {
-							unit_accountCode_periode: {
-								unitId: activeJournal.unitId,
-								accountCode: detail.accountCode,
-								period,
-							},
-						},
-						update: {
-							debitTotal: {
-								increment: debit,
-							},
-							creditTotal: {
-								increment: credit,
-							},
-						},
-						create: {
-							unitId: activeJournal.unitId,
-							accountCode: detail.accountCode,
-							period,
-							debitTotal: debit,
-							creditTotal: credit,
-							openingDebit: 0,
-							openingCredit: 0,
-							staffId: decoded.id,
-						},
-					});
+				const totalDebit = journalDetails.reduce((sum, detail) => sum + Number(detail.debit), 0);
+
+				const totalCredit = journalDetails.reduce((sum, detail) => sum + Number(detail.credit), 0);
+
+				if (totalDebit <= 0 || totalCredit <= 0 || Math.abs(totalDebit - totalCredit) > 0.000001) {
+					throw new BadRequestException(`Jurnal tidak seimbang. Debit: ${totalDebit}, Kredit: ${totalCredit}`);
 				}
 
 				// =====================================================
-				// 11. Tandai jurnal sudah diposting.
+				// 15. Simpan Journal Entry dan Journal Entry Detail.
+				//
+				// Jurnal hanya dilempar ke menu Jurnal.
+				// Status tetap DRAFT.
+				// isPosted tetap false.
+				// isRevert tetap N.
 				// =====================================================
-				return tx.journalEntry.update({
+				const journal = await tx.journalEntry.create({
+					data: {
+						staffId: decoded.id,
+						module: Module.ISSUE,
+						createdBy: 'System',
+						description: 'Pengeluaran barang mentah',
+						referenceNumber: issue.documentCode,
+						numberJurnal,
+						rawMaterialIssueId: issue.id,
+						date: issue.date,
+						unitId: issue.unitId,
+						totalBalance: totalDebit,
+
+						status: 'DRAFT',
+						isPosted: false,
+						isRevert: 'N',
+
+						details: {
+							create: journalDetails,
+						},
+					},
+					include: {
+						details: true,
+					},
+				});
+
+				// =====================================================
+				// 16. Ubah status dokumen menjadi POSTED.
+				//
+				// Catatan:
+				// Status dokumen POSTED tidak berarti jurnal CONFIRMED.
+				// Jurnal tetap DRAFT sampai diproses dari menu Jurnal.
+				// =====================================================
+				return tx.rawMaterialIssue.update({
 					where: {
-						id: activeJournal.id,
+						id: issue.id,
 					},
 					data: {
-						isPosted: true,
-						isRevert: 'N',
-						status: 'CONFIRMED',
+						status: 'POSTED',
+					},
+					include: {
+						items: {
+							where: {
+								deletedAt: null,
+							},
+						},
+						journalEntry: {
+							where: {
+								deletedAt: null,
+							},
+							include: {
+								details: true,
+							},
+						},
 					},
 				});
 			},
@@ -818,29 +848,51 @@ export class RawMaterialService {
 		return this.prisma.$transaction(
 			async (tx) => {
 				// =====================================================
-				// 1. Ambil data pengeluaran dan jurnal aktif.
+				// 1. Klaim dokumen agar tidak terjadi double revert.
+				// =====================================================
+				const claim = await tx.rawMaterialIssue.updateMany({
+					where: {
+						id,
+						deletedAt: null,
+						status: 'POSTED',
+					},
+					data: {
+						status: 'REVERTING',
+					},
+				});
+
+				if (claim.count !== 1) {
+					const existing = await tx.rawMaterialIssue.findFirst({
+						where: {
+							id,
+							deletedAt: null,
+						},
+						select: {
+							id: true,
+							status: true,
+						},
+					});
+
+					if (!existing) {
+						throw new NotFoundException('Pengeluaran barang mentah tidak ditemukan');
+					}
+
+					throw new BadRequestException(`Pengeluaran tidak dapat di-Revert. Status saat ini: ${existing.status}`);
+				}
+
+				// =====================================================
+				// 2. Ambil dokumen dan detail pengeluaran.
 				// =====================================================
 				const issue = await tx.rawMaterialIssue.findFirst({
 					where: {
 						id,
 						deletedAt: null,
+						status: 'REVERTING',
 					},
 					include: {
 						items: {
 							where: {
 								deletedAt: null,
-							},
-						},
-						journalEntry: {
-							where: {
-								deletedAt: null,
-							},
-							include: {
-								details: {
-									where: {
-										deletedAt: null,
-									},
-								},
 							},
 						},
 					},
@@ -850,24 +902,8 @@ export class RawMaterialService {
 					throw new NotFoundException('Pengeluaran barang mentah tidak ditemukan');
 				}
 
-				const journal = issue.journalEntry[0];
-
-				if (!journal) {
-					throw new NotFoundException('Jurnal pengeluaran tidak ditemukan');
-				}
-
-				// =====================================================
-				// 2. Validasi akses unit.
-				// =====================================================
-				if (!(decoded.isRoot === 'Y' || decoded.isPusat) && journal.unitId !== decoded.unitId) {
+				if (!(decoded.isRoot === 'Y' || decoded.isPusat) && issue.unitId !== decoded.unitId) {
 					throw new BadRequestException('Tidak memiliki akses ke unit transaksi ini');
-				}
-
-				// =====================================================
-				// 3. Validasi status jurnal.
-				// =====================================================
-				if (!journal.isPosted || journal.status !== 'CONFIRMED' || journal.isRevert !== 'N') {
-					throw new BadRequestException('Pengeluaran harus berstatus POSTED sebelum di-Revert');
 				}
 
 				if (!issue.items || issue.items.length === 0) {
@@ -875,46 +911,41 @@ export class RawMaterialService {
 				}
 
 				// =====================================================
-				// 4. Validasi periode akuntansi.
+				// 3. Ambil jurnal aktif milik pengeluaran ini.
 				// =====================================================
-				const period = new Date(journal.date).toISOString().slice(0, 7);
-
-				const accountingPeriod = await tx.accountingPeriod.findUnique({
+				const journal = await tx.journalEntry.findFirst({
 					where: {
-						period,
-					},
-				});
-
-				if (accountingPeriod?.isLocked) {
-					throw new BadRequestException('Periode akuntansi terkunci');
-				}
-
-				// =====================================================
-				// 5. Klaim jurnal agar tidak terjadi REVERT ganda.
-				// =====================================================
-				// Perubahan ini berada di dalam transaksi.
-				// Jika proses berikutnya gagal, semuanya rollback.
-				const claim = await tx.journalEntry.updateMany({
-					where: {
-						id: journal.id,
+						rawMaterialIssueId: issue.id,
 						deletedAt: null,
-						isPosted: true,
-						isRevert: 'N',
-						status: 'CONFIRMED',
 					},
-					data: {
-						isPosted: false,
-						isRevert: 'Y',
-						status: 'CANCELLED',
+					include: {
+						details: {
+							where: {
+								deletedAt: null,
+							},
+						},
 					},
 				});
 
-				if (claim.count !== 1) {
-					throw new BadRequestException('Jurnal sedang diproses atau sudah direvert');
+				if (!journal) {
+					throw new NotFoundException('Jurnal pengeluaran tidak ditemukan');
+				}
+
+				// Jurnal hasil postIssue terbaru masih DRAFT.
+				// Jika jurnal sudah masuk GL, proses ini tidak boleh
+				// membatalkan jurnal tanpa mekanisme Revert GL.
+				if (journal.isPosted || journal.status !== 'DRAFT' || journal.isRevert !== 'N') {
+					throw new BadRequestException(
+						'Jurnal pengeluaran harus berstatus DRAFT dan belum diposting ke General Ledger untuk di-Revert.',
+					);
+				}
+
+				if (!journal.details || journal.details.length === 0) {
+					throw new BadRequestException('Detail jurnal pengeluaran tidak ditemukan');
 				}
 
 				// =====================================================
-				// 6. Validasi dan agregasi item pengeluaran.
+				// 4. Agregasi item berdasarkan produk.
 				// =====================================================
 				const aggregatedItems = new Map<
 					string,
@@ -928,11 +959,10 @@ export class RawMaterialService {
 					const quantity = Number(item.quantity);
 
 					if (!Number.isFinite(quantity) || quantity <= 0) {
-						throw new BadRequestException('Quantity pengeluaran tidak valid');
+						throw new BadRequestException(`Quantity pengeluaran tidak valid untuk bahan ${item.masterRawMaterialId}`);
 					}
 
 					const productId = item.masterRawMaterialId;
-
 					const current = aggregatedItems.get(productId);
 
 					if (current) {
@@ -946,37 +976,7 @@ export class RawMaterialService {
 				}
 
 				// =====================================================
-				// 7. Validasi keseimbangan detail jurnal aktif.
-				// =====================================================
-				if (!journal.details || journal.details.length === 0) {
-					throw new BadRequestException('Detail jurnal tidak ditemukan');
-				}
-
-				let totalDebit = 0;
-				let totalCredit = 0;
-
-				for (const detail of journal.details) {
-					const debit = Number(detail.debit);
-					const credit = Number(detail.credit);
-
-					if (!Number.isFinite(debit) || !Number.isFinite(credit) || debit < 0 || credit < 0) {
-						throw new BadRequestException('Nilai debit atau kredit jurnal tidak valid');
-					}
-
-					if (!detail.accountCode) {
-						throw new BadRequestException('Kode akun jurnal tidak ditemukan');
-					}
-
-					totalDebit += debit;
-					totalCredit += credit;
-				}
-
-				if (totalDebit <= 0 || totalCredit <= 0 || Math.abs(totalDebit - totalCredit) > 0.000001) {
-					throw new BadRequestException(`Jurnal tidak seimbang. Debit: ${totalDebit}, Kredit: ${totalCredit}`);
-				}
-
-				// =====================================================
-				// 8. Ambil riwayat OUT dan IN dokumen ini.
+				// 5. Ambil histori inventory dokumen ini.
 				// =====================================================
 				const inventoryHistory = await tx.inventoryTransactionBarangMentah.findMany({
 					where: {
@@ -1022,7 +1022,7 @@ export class RawMaterialService {
 				}
 
 				// =====================================================
-				// 9. Pastikan tidak ada OUT yang tertinggal.
+				// 6. Pastikan histori OUT sesuai dengan detail dokumen.
 				// =====================================================
 				for (const [productId, history] of stockHistory) {
 					const outstandingOut = history.out - history.reverted;
@@ -1033,7 +1033,7 @@ export class RawMaterialService {
 				}
 
 				// =====================================================
-				// 10. Kembalikan stok dan tandai OUT dengan revertedAt.
+				// 7. Kembalikan stok barang mentah.
 				// =====================================================
 				const revertDate = new Date();
 
@@ -1065,31 +1065,32 @@ export class RawMaterialService {
 					}
 
 					const currentStock = Number(summary.stock);
+					const averageCost = Number(summary.averageCost);
 
-					if (!Number.isFinite(currentStock) || currentStock < 0) {
+					if (!Number.isFinite(currentStock) || !Number.isFinite(averageCost) || currentStock < 0 || averageCost < 0) {
 						throw new BadRequestException(`Ringkasan stok tidak valid untuk bahan: ${productId}`);
 					}
 
 					const stockAfter = currentStock + outstandingOut;
 
-					// Buat transaksi inventory IN.
+					// Buat histori inventory IN sebagai pengembalian stok.
 					await tx.inventoryTransactionBarangMentah.create({
 						data: {
 							productId,
-							unitId: journal.unitId,
+							unitId: issue.unitId,
 							transactionType: 'IN',
 							quantity: outstandingOut,
 							satuan: item.satuan,
-							nilaiSatuan: Number(summary.averageCost),
+							nilaiSatuan: averageCost,
 							source: 'revert pengeluaran bahan produksi',
 							sourceId: issue.id,
 							stockAfter,
-							averageCostAfter: summary.averageCost,
+							averageCostAfter: averageCost,
 							transactionDate: revertDate,
 						},
 					});
 
-					// Perbarui ringkasan stok.
+					// Perbarui saldo stok.
 					await tx.stockSummaryBarangMentah.update({
 						where: {
 							productId,
@@ -1100,9 +1101,7 @@ export class RawMaterialService {
 						},
 					});
 
-					// Tandai transaksi OUT yang sudah dikembalikan.
-					// OUT yang sebelumnya belum memiliki revertedAt
-					// akan ditandai setelah seluruh sisa OUT dikembalikan.
+					// Tandai transaksi OUT sebagai sudah dikembalikan.
 					const markedOut = await tx.inventoryTransactionBarangMentah.updateMany({
 						where: {
 							sourceId: issue.id,
@@ -1123,53 +1122,51 @@ export class RawMaterialService {
 				}
 
 				// =====================================================
-				// 11. Balik dampak jurnal pada General Ledger.
+				// 8. Soft delete detail jurnal.
 				// =====================================================
-				for (const detail of journal.details) {
-					const debit = Number(detail.debit);
-					const credit = Number(detail.credit);
-
-					const result = await tx.generalLedger.updateMany({
-						where: {
-							unitId: journal.unitId,
-							accountCode: detail.accountCode,
-							period,
-							deletedAt: null,
-							debitTotal: {
-								gte: debit,
-							},
-							creditTotal: {
-								gte: credit,
-							},
-						},
-						data: {
-							debitTotal: {
-								decrement: debit,
-							},
-							creditTotal: {
-								decrement: credit,
-							},
-						},
-					});
-
-					if (result.count !== 1) {
-						throw new BadRequestException(
-							`Saldo buku besar tidak mencukupi atau tidak ditemukan untuk akun ${detail.accountCode}`,
-						);
-					}
-				}
+				await tx.journalEntryDetail.updateMany({
+					where: {
+						journalEntryId: journal.id,
+						deletedAt: null,
+					},
+					data: {
+						deletedAt: revertDate,
+					},
+				});
 
 				// =====================================================
-				// 12. Pastikan jurnal berstatus REVERTED.
+				// 9. Soft delete jurnal.
 				// =====================================================
-				return tx.journalEntry.update({
+				await tx.journalEntry.update({
 					where: {
 						id: journal.id,
 					},
 					data: {
-						isPosted: false,
-						isRevert: 'Y',
-						status: 'CANCELLED',
+						deletedAt: revertDate,
+					},
+				});
+
+				// =====================================================
+				// 10. Kembalikan status dokumen menjadi DRAFT.
+				// =====================================================
+				return tx.rawMaterialIssue.update({
+					where: {
+						id: issue.id,
+					},
+					data: {
+						status: 'DRAFT',
+					},
+					include: {
+						items: {
+							where: {
+								deletedAt: null,
+							},
+						},
+						journalEntry: {
+							where: {
+								deletedAt: null,
+							},
+						},
 					},
 				});
 			},
@@ -1183,7 +1180,9 @@ export class RawMaterialService {
 	async updateIssue(id: string, dto: UpdateRawMaterialIssueDto, decoded: DecodeTokenType) {
 		return this.prisma.$transaction(
 			async (tx) => {
-				// 1. Ambil dokumen, detail aktif, dan jurnal.
+				// =====================================================
+				// 1. Ambil dokumen pengeluaran dan item aktif.
+				// =====================================================
 				const issue = await tx.rawMaterialIssue.findFirst({
 					where: {
 						id,
@@ -1191,14 +1190,18 @@ export class RawMaterialService {
 					},
 					include: {
 						items: {
-							where: { deletedAt: null },
+							where: {
+								deletedAt: null,
+							},
 						},
 						journalEntry: {
-							where: { deletedAt: null },
-							include: {
-								details: {
-									where: { deletedAt: null },
-								},
+							where: {
+								deletedAt: null,
+							},
+							select: {
+								id: true,
+								isPosted: true,
+								status: true,
 							},
 						},
 					},
@@ -1208,70 +1211,68 @@ export class RawMaterialService {
 					throw new NotFoundException('Pengeluaran barang mentah tidak ditemukan');
 				}
 
-				const journal = issue.journalEntry[0];
+				// =====================================================
+				// 2. Validasi status pengeluaran.
+				// =====================================================
+				// UPDATE hanya diperbolehkan ketika dokumen DRAFT.
+				// Dokumen POSTED harus di-Revert terlebih dahulu.
 
-				if (!journal) {
-					throw new NotFoundException('Jurnal pengeluaran tidak ditemukan');
+				if (issue.status !== 'DRAFT') {
+					throw new BadRequestException('Pengeluaran hanya dapat diubah jika berstatus DRAFT. Silakan Revert terlebih dahulu.');
 				}
 
-				// 2. Validasi akses unit.
-				if (!(decoded.isRoot === 'Y' || decoded.isPusat) && journal.unitId !== decoded.unitId) {
-					throw new BadRequestException('Tidak memiliki akses ke unit transaksi ini');
+				// =====================================================
+				// 3. Validasi status jurnal yang sudah pernah dibuat.
+				// =====================================================
+				// Jika jurnal sudah diposting ke General Ledger,
+				// dokumen tidak boleh diubah sebelum jurnal di-Revert.
+
+				const activeJournals = issue.journalEntry ?? [];
+
+				const hasPostedJournal = activeJournals.some((journal) => journal.isPosted || journal.status === 'CONFIRMED');
+
+				if (hasPostedJournal) {
+					throw new BadRequestException('Jurnal pengeluaran sudah diposting. Silakan Revert jurnal terlebih dahulu.');
 				}
 
-				// 3. Dokumen POSTED tidak boleh langsung diubah.
-				// DRAFT dan REVERTED boleh diperbarui.
-				if (journal.isPosted || (journal.status === 'CONFIRMED' && journal.isRevert !== 'Y')) {
-					throw new BadRequestException(
-						'Pengeluaran sudah diposting. Silakan revert terlebih dahulu sebelum melakukan penyesuaian',
-					);
-				}
-
-				// 4. Validasi detail.
+				// =====================================================
+				// 4. Validasi item pengeluaran.
+				// =====================================================
 				if (!dto.items || dto.items.length === 0) {
 					throw new BadRequestException('Item pengeluaran barang mentah wajib diisi');
 				}
 
-				// Gunakan tanggal lama jika tanggal tidak dikirim.
+				// =====================================================
+				// 5. Validasi tanggal.
+				// =====================================================
 				const newDate = dto.date ? new Date(dto.date) : new Date(issue.date);
 
 				if (Number.isNaN(newDate.getTime())) {
 					throw new BadRequestException('Tanggal pengeluaran tidak valid');
 				}
 
-				// 5. Validasi periode akuntansi lama dan baru.
-				const oldPeriod = new Date(journal.date).toISOString().slice(0, 7);
-				const newPeriod = newDate.toISOString().slice(0, 7);
-
-				const [oldAccountingPeriod, newAccountingPeriod] = await Promise.all([
-					tx.accountingPeriod.findUnique({
-						where: { period: oldPeriod },
-					}),
-					tx.accountingPeriod.findUnique({
-						where: { period: newPeriod },
-					}),
-				]);
-
-				if (oldAccountingPeriod?.isLocked) {
-					throw new BadRequestException('Periode akuntansi lama terkunci');
-				}
-
-				if (newAccountingPeriod?.isLocked) {
-					throw new BadRequestException('Periode akuntansi tujuan terkunci');
-				}
-
+				// =====================================================
 				// 6. Validasi quantity, nilai satuan, dan ID detail.
+				// =====================================================
 				const existingItemsMap = new Map(issue.items.map((item) => [item.id, item]));
 
 				const submittedIds = new Set<string>();
 
 				for (const item of dto.items) {
+					if (!item.masterRawMaterialId || typeof item.masterRawMaterialId !== 'string') {
+						throw new BadRequestException('Master barang mentah tidak valid');
+					}
+
 					if (!Number.isFinite(Number(item.quantity)) || Number(item.quantity) <= 0) {
 						throw new BadRequestException('Quantity harus lebih besar dari nol');
 					}
 
 					if (!Number.isFinite(Number(item.nilaiSatuan)) || Number(item.nilaiSatuan) < 0) {
 						throw new BadRequestException('Nilai satuan tidak valid');
+					}
+
+					if (!item.Satuan) {
+						throw new BadRequestException('Satuan barang wajib diisi');
 					}
 
 					if (item.id) {
@@ -1289,22 +1290,9 @@ export class RawMaterialService {
 					}
 				}
 
-				// 7. Ambil mapping jurnal pengeluaran.
-				const mappings = await tx.accountMapping.findFirst({
-					where: {
-						module: Module.ISSUE,
-						transactionType: TransactionTypeMapping.MATERIAL_ISSUE,
-						deletedAt: null,
-					},
-				});
-
-				if (!mappings) {
-					throw new NotFoundException('Mapping jurnal pengeluaran tidak ditemukan');
-				}
-
-				const now = new Date();
-
-				// 8. UPDATE detail lama atau CREATE detail baru.
+				// =====================================================
+				// 7. Update detail lama atau buat detail baru.
+				// =====================================================
 				for (const item of dto.items) {
 					const quantity = Number(item.quantity);
 					const nilaiSatuan = Number(item.nilaiSatuan);
@@ -1326,7 +1314,7 @@ export class RawMaterialService {
 							data: itemData,
 						});
 					} else {
-						// Detail baru: buat ID baru otomatis.
+						// Detail baru: buat ID baru.
 						await tx.rawMaterialIssuetItem.create({
 							data: {
 								issueId: id,
@@ -1336,15 +1324,57 @@ export class RawMaterialService {
 					}
 				}
 
-				// 9. Soft delete detail lama yang tidak dikirim lagi.
+				// =====================================================
+				// 8. Soft delete detail yang tidak dikirim lagi.
+				// =====================================================
 				const removedItemIds = issue.items.filter((item) => !submittedIds.has(item.id)).map((item) => item.id);
 
 				if (removedItemIds.length > 0) {
 					await tx.rawMaterialIssuetItem.updateMany({
 						where: {
-							id: { in: removedItemIds },
+							id: {
+								in: removedItemIds,
+							},
 							issueId: id,
 							deletedAt: null,
+						},
+						data: {
+							deletedAt: new Date(),
+						},
+					});
+				}
+
+				// =====================================================
+				// 9. Bersihkan jurnal DRAFT lama jika ada.
+				// =====================================================
+				// Jurnal baru akan dibuat kembali ketika user POSTING.
+				// Jurnal yang sudah diposting ke GL sudah ditolak
+				// pada validasi sebelumnya.
+
+				const journalIds = activeJournals.map((journal) => journal.id);
+
+				if (journalIds.length > 0) {
+					const now = new Date();
+
+					await tx.journalEntryDetail.updateMany({
+						where: {
+							journalEntryId: {
+								in: journalIds,
+							},
+							deletedAt: null,
+						},
+						data: {
+							deletedAt: now,
+						},
+					});
+
+					await tx.journalEntry.updateMany({
+						where: {
+							id: {
+								in: journalIds,
+							},
+							deletedAt: null,
+							isPosted: false,
 						},
 						data: {
 							deletedAt: now,
@@ -1352,49 +1382,13 @@ export class RawMaterialService {
 					});
 				}
 
-				// 10. Susun ulang detail jurnal berdasarkan item terbaru.
-				const journalDetails = dto.items.flatMap((item) => {
-					const total = Number(item.quantity) * Number(item.nilaiSatuan);
-
-					return [
-						{
-							journalEntryId: journal.id,
-							accountCode: mappings.accountCode,
-							debit: total,
-							credit: 0,
-							unitId: journal.unitId,
-							description: 'sesuaikan account',
-						},
-						{
-							journalEntryId: journal.id,
-							accountCode: item.accountCode,
-							debit: 0,
-							credit: total,
-							unitId: journal.unitId,
-							description: item.accountName,
-						},
-					];
-				});
-
-				// 11. Soft delete detail jurnal lama.
-				await tx.journalEntryDetail.updateMany({
-					where: {
-						journalEntryId: journal.id,
-						deletedAt: null,
-					},
-					data: {
-						deletedAt: now,
-					},
-				});
-
-				// 12. Buat detail jurnal terbaru.
-				await tx.journalEntryDetail.createMany({
-					data: journalDetails,
-				});
-
-				// 13. Update header pengeluaran.
+				// =====================================================
+				// 10. Update header pengeluaran.
+				// =====================================================
 				await tx.rawMaterialIssue.update({
-					where: { id },
+					where: {
+						id,
+					},
 					data: {
 						documentCode: dto.documentCode ?? issue.documentCode,
 						documentNo: dto.documentNo ?? issue.documentNo,
@@ -1404,40 +1398,30 @@ export class RawMaterialService {
 					},
 				});
 
-				// 14. Kembalikan jurnal ke DRAFT.
-				await tx.journalEntry.update({
-					where: {
-						id: journal.id,
-					},
-					data: {
-						date: newDate,
-						referenceNumber: dto.documentCode ?? issue.documentCode,
-						isPosted: false,
-						isRevert: 'N',
-						status: 'DRAFT',
-					},
-				});
-
-				// 15. Kembalikan data terbaru.
+				// =====================================================
+				// 11. Kembalikan data pengeluaran terbaru.
+				// =====================================================
 				return tx.rawMaterialIssue.findUnique({
-					where: { id },
+					where: {
+						id,
+					},
 					include: {
 						items: {
-							where: { deletedAt: null },
+							where: {
+								deletedAt: null,
+							},
 							include: {
 								masterRawMaterial: {
 									include: {
 										unit: true,
+										account: true,
 									},
 								},
 							},
 						},
 						journalEntry: {
-							where: { deletedAt: null },
-							include: {
-								details: {
-									where: { deletedAt: null },
-								},
+							where: {
+								deletedAt: null,
 							},
 						},
 					},
@@ -1453,24 +1437,16 @@ export class RawMaterialService {
 	async removeIssue(id: string, decoded: DecodeTokenType) {
 		return this.prisma.$transaction(
 			async (tx) => {
-				// 1. Ambil dokumen, detail, jurnal, dan detail jurnal aktif.
+				// 1. Ambil header pengeluaran.
 				const issue = await tx.rawMaterialIssue.findFirst({
 					where: {
 						id,
 						deletedAt: null,
 					},
-					include: {
-						items: {
-							where: { deletedAt: null },
-						},
-						journalEntry: {
-							where: { deletedAt: null },
-							include: {
-								details: {
-									where: { deletedAt: null },
-								},
-							},
-						},
+					select: {
+						id: true,
+						status: true,
+						unitId: true,
 					},
 				});
 
@@ -1478,102 +1454,36 @@ export class RawMaterialService {
 					throw new NotFoundException('Pengeluaran barang mentah tidak ditemukan');
 				}
 
-				const journal = issue.journalEntry[0];
-
-				if (!journal) {
-					throw new NotFoundException('Jurnal pengeluaran tidak ditemukan');
-				}
-
 				// 2. Validasi akses unit.
-				if (!(decoded.isRoot === 'Y' || decoded.isPusat) && journal.unitId !== decoded.unitId) {
+				if (!(decoded.isRoot === 'Y' || decoded.isPusat) && issue.unitId !== decoded.unitId) {
 					throw new BadRequestException('Tidak memiliki akses ke unit transaksi ini');
 				}
 
-				// 3. Hanya DRAFT dan REVERTED yang boleh dihapus.
-				const isDraft = journal.isPosted === false && journal.isRevert === 'N' && journal.status === 'DRAFT';
-
-				const isReverted = journal.isPosted === false && journal.isRevert === 'Y' && journal.status === 'CANCELLED';
-
-				if (!isDraft && !isReverted) {
-					throw new BadRequestException('Pengeluaran hanya dapat dihapus jika berstatus DRAFT atau sudah REVERT');
+				// 3. Delete hanya diperbolehkan untuk dokumen DRAFT.
+				if (issue.status !== 'DRAFT') {
+					throw new BadRequestException('Pengeluaran hanya dapat dihapus jika berstatus DRAFT');
 				}
 
-				// 4. Periksa histori inventory.
-				// Pastikan tidak ada stok OUT yang belum dikembalikan.
-				const inventoryHistory = await tx.inventoryTransactionBarangMentah.findMany({
-					where: {
-						sourceId: issue.id,
-						deletedAt: null,
-						source: {
-							in: ['bahan produksi', 'revert pengeluaran bahan produksi'],
-						},
-					},
-					select: {
-						productId: true,
-						quantity: true,
-						transactionType: true,
-						source: true,
-					},
-				});
-
-				const stockHistory = new Map<
-					string,
-					{
-						out: number;
-						reverted: number;
-					}
-				>();
-
-				for (const history of inventoryHistory) {
-					const current = stockHistory.get(history.productId) ?? {
-						out: 0,
-						reverted: 0,
-					};
-
-					if (history.source === 'bahan produksi' && history.transactionType === 'OUT') {
-						current.out += Number(history.quantity);
-					}
-
-					if (history.source === 'revert pengeluaran bahan produksi' && history.transactionType === 'IN') {
-						current.reverted += Number(history.quantity);
-					}
-
-					stockHistory.set(history.productId, current);
-				}
-
-				for (const [productId, history] of stockHistory) {
-					const outstandingOut = history.out - history.reverted;
-
-					if (Math.abs(outstandingOut) > 0.000001) {
-						throw new BadRequestException(`Riwayat stok bahan ${productId} belum netral. Lakukan Revert terlebih dahulu.`);
-					}
-				}
-
-				// 5. Soft delete detail jurnal.
 				const now = new Date();
 
-				await tx.inventoryTransactionBarangMentah.updateMany({
+				// 4. Klaim dokumen agar tidak terjadi delete bersamaan
+				// dengan proses Posting.
+				const claim = await tx.rawMaterialIssue.updateMany({
 					where: {
-						sourceId: issue.id,
-						source: {
-							in: ['bahan produksi', 'revert pengeluaran bahan produksi'],
-						},
+						id: issue.id,
 						deletedAt: null,
-					},
-					data: { deletedAt: now },
-				});
-
-				await tx.journalEntryDetail.updateMany({
-					where: {
-						journalEntryId: journal.id,
-						deletedAt: null,
+						status: 'DRAFT',
 					},
 					data: {
-						deletedAt: now,
+						status: 'DELETING',
 					},
 				});
 
-				// 6. Soft delete detail pengeluaran.
+				if (claim.count !== 1) {
+					throw new BadRequestException('Pengeluaran tidak dapat dihapus karena status dokumen telah berubah');
+				}
+
+				// 5. Soft delete seluruh detail pengeluaran.
 				await tx.rawMaterialIssuetItem.updateMany({
 					where: {
 						issueId: issue.id,
@@ -1584,18 +1494,7 @@ export class RawMaterialService {
 					},
 				});
 
-				// 7. Soft delete jurnal.
-				await tx.journalEntry.update({
-					where: {
-						id: journal.id,
-					},
-					data: {
-						deletedAt: now,
-					},
-				});
-
-				// 8. Soft delete dokumen pengeluaran.
-				// Histori inventory tidak dihapus.
+				// 6. Soft delete header pengeluaran.
 				return tx.rawMaterialIssue.update({
 					where: {
 						id: issue.id,

@@ -60,6 +60,31 @@ export class WarehouseService {
 			}
 		}
 
+		// Ambil ID Unit RN
+		const unitRN = await this.prisma.masterUnit.findFirst({
+			where: {
+				nama: 'Unit RN',
+				deletedAt: null,
+			},
+			select: {
+				id: true,
+			},
+		});
+
+		// Ambil ID Unit RA
+		const unitRA = await this.prisma.masterUnit.findFirst({
+			where: {
+				nama: 'Unit RA',
+				deletedAt: null,
+			},
+			select: {
+				id: true,
+			},
+		});
+
+		// Tentukan batas tanggal stok aktual
+		const stockAsOfDate = period && dateFilter.lte ? dateFilter.lte : dayjs().endOf('day').toDate();
+
 		// wrapper filter (biar reusable antar table)
 		const transactionDateFilter = period ? { transactionDate: dateFilter } : {};
 
@@ -115,6 +140,107 @@ export class WarehouseService {
 			}),
 		]);
 
+		// ==========================================
+		// TOTAL STOK AKTUAL FINISHED GOOD UNIT RN
+		// ==========================================
+		const stockFinishedGoodRNByType = unitRN
+			? await this.prisma.inventoryTransaction.groupBy({
+					by: ['transactionType'],
+					where: {
+						unitId: unitRN.id,
+						deletedAt: null,
+						transactionDate: {
+							lte: stockAsOfDate,
+						},
+					},
+					_sum: {
+						quantity: true,
+					},
+				})
+			: [];
+
+		// ==========================================
+		// TOTAL STOK AKTUAL FINISHED GOOD UNIT RA
+		// ==========================================
+		const stockFinishedGoodRAByType = unitRA
+			? await this.prisma.inventoryTransaction.groupBy({
+					by: ['transactionType'],
+					where: {
+						unitId: unitRA.id,
+						deletedAt: null,
+						transactionDate: {
+							lte: stockAsOfDate,
+						},
+					},
+					_sum: {
+						quantity: true,
+					},
+				})
+			: [];
+
+		// ==========================================
+		// STOK FINISHED GOOD PER PRODUK UNIT RN & RA
+		// ==========================================
+		const [stockFinishedGoodRNByProduct, stockFinishedGoodRAByProduct] = await Promise.all([
+			// Transaksi Finished Good Unit RN
+			unitRN
+				? this.prisma.inventoryTransaction.groupBy({
+						by: ['productId', 'transactionType'],
+						where: {
+							unitId: unitRN.id,
+							deletedAt: null,
+							transactionDate: {
+								lte: stockAsOfDate,
+							},
+						},
+						_sum: {
+							quantity: true,
+						},
+					})
+				: [],
+
+			// Transaksi Finished Good Unit RA
+			unitRA
+				? this.prisma.inventoryTransaction.groupBy({
+						by: ['productId', 'transactionType'],
+						where: {
+							unitId: unitRA.id,
+							deletedAt: null,
+							transactionDate: {
+								lte: stockAsOfDate,
+							},
+						},
+						_sum: {
+							quantity: true,
+						},
+					})
+				: [],
+		]);
+
+		// ==========================================
+		// AMBIL KATEGORI MASTER BARANG JADI
+		// ==========================================
+		const finishedGoodProductIds = [
+			...new Set([
+				...stockFinishedGoodRNByProduct.map((item) => item.productId),
+				...stockFinishedGoodRAByProduct.map((item) => item.productId),
+			]),
+		];
+
+		const finishedGoodProducts = await this.prisma.masterBarangJadi.findMany({
+			where: {
+				id: {
+					in: finishedGoodProductIds,
+				},
+			},
+			select: {
+				id: true,
+				kategori: true,
+			},
+		});
+
+		const productCategoryMap = new Map(finishedGoodProducts.map((item) => [item.id, item.kategori]));
+
 		// Kumpulkan semua unitId yang muncul dari seluruh groupBy
 		const unitIds = [
 			...new Set([
@@ -131,6 +257,70 @@ export class WarehouseService {
 		});
 
 		const getUnitName = (unitId: string) => units.find((u) => u.id === unitId)?.nama ?? 'Tanpa Unit';
+
+		// Hitung stok aktual Finished Good Unit RN
+		const totalStockFinishedGoodRN = stockFinishedGoodRNByType.reduce((total, item) => {
+			const quantity = item._sum.quantity ?? 0;
+
+			if (item.transactionType === 'IN') {
+				return total + quantity;
+			}
+
+			if (item.transactionType === 'OUT') {
+				return total - quantity;
+			}
+
+			return total;
+		}, 0);
+
+		// Hitung stok aktual Finished Good Unit RA
+		const totalStockFinishedGoodRA = stockFinishedGoodRAByType.reduce((total, item) => {
+			const quantity = item._sum.quantity ?? 0;
+
+			if (item.transactionType === 'IN') {
+				return total + quantity;
+			}
+
+			if (item.transactionType === 'OUT') {
+				return total - quantity;
+			}
+
+			return total;
+		}, 0);
+
+		// ==========================================
+		// HITUNG STOK FINISHED GOOD PER KATEGORI
+		// ==========================================
+		const calculateStockByCategory = (transactions: typeof stockFinishedGoodRNByProduct) => {
+			const categoryMap = new Map<string, number>();
+
+			for (const item of transactions) {
+				const category = productCategoryMap.get(item.productId) || 'Tanpa Kategori';
+
+				const quantity = item._sum.quantity ?? 0;
+
+				const currentStock = categoryMap.get(category) ?? 0;
+
+				if (item.transactionType === 'IN') {
+					categoryMap.set(category, currentStock + quantity);
+				} else if (item.transactionType === 'OUT') {
+					categoryMap.set(category, currentStock - quantity);
+				}
+			}
+
+			return Array.from(categoryMap.entries())
+				.map(([categoryName, totalStock]) => ({
+					categoryName,
+					totalStock,
+				}))
+				.sort((a, b) => a.categoryName.localeCompare(b.categoryName));
+		};
+
+		// Hasil stok per kategori Unit RN
+		const stockFinishedGoodByCategoryRN = calculateStockByCategory(stockFinishedGoodRNByProduct);
+
+		// Hasil stok per kategori Unit RA
+		const stockFinishedGoodByCategoryRA = calculateStockByCategory(stockFinishedGoodRAByProduct);
 
 		// ── SKU RM per unit ──
 		const skuRawMaterial = skuRawMaterialByUnit.map((item) => ({
@@ -191,6 +381,10 @@ export class WarehouseService {
 				rawMaterial: skuRawMaterial,
 				rawMaterialTotal: skuRawMaterialTotal,
 			},
+			totalStockFinishedGoodRN,
+			totalStockFinishedGoodRA,
+			stockFinishedGoodByCategoryRN,
+			stockFinishedGoodByCategoryRA,
 			stockMovementToday: {
 				finishedGood: {
 					byUnit: stockMovementFinishedGoodByUnit, // e.g. [{ unitName: 'PCS', in: 10, out: 4 }, ...]
@@ -214,7 +408,7 @@ export class WarehouseService {
 	async getInventoryRawData(dto: InventoryFilterDto) {
 		const { productId, startDate, endDate, unitId } = dto;
 
-		const where: any = { deletedAt: null };
+		const where: any = {};
 
 		// Filter berdasarkan productId (optional)
 		if (productId) {

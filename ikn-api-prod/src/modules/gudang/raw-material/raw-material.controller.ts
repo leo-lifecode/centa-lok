@@ -49,8 +49,9 @@ export class RawMaterialController {
 	@Get('/issue')
 	@ApiBearerAuth()
 	@ApiOperation({ summary: 'Get Raw Material Pengeluaran Barang' })
-	findAllIssue(@Query() query: GetMaterialDto) {
-		return this.rawMaterialService.findAllIssue(query);
+	findAllIssue(@Req() req: Request, @Query() query: GetMaterialDto) {
+		const decoded = this.helperGlobal.decodeJwt(req);
+		return this.rawMaterialService.findAllIssue(query, decoded);
 	}
 
 	@Get('/receipt-list')

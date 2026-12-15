@@ -1,6 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { randomUUID } from 'crypto';
-import { nowWIBString } from '@src/shared/utils/glolabalFunc';
+import { Injectable } from '@nestjs/common';
 import { CreateInvoiceEksporDto } from './dto/create-invoice-ekspor.dto';
 // import { UpdateInvoiceEksporDto } from './dto/update-invoice-ekspor.dto';
 import { HelperGlobal } from '@src/common/utils/helper/helper';
@@ -36,79 +34,40 @@ export class InvoiceEksporService {
 
 		// Create InvoiceEkspor along with related entities
 		return await this.prisma.$transaction(async (tx) => {
-			const costSummaryData = additionalCharges?.map((item) => ({
-				amount: item.amount,
-				description: item.description,
-				type: item.type,
-			}));
-
-			const existing = await tx.invoiceEkspor.findUnique({
-				where: { spbId },
-				select: { id: true, deletedAt: true },
+			await tx.invoiceEkspor.create({
+				data: {
+					invoiceNumber,
+					proformaNumber,
+					date: dayjs(date) as any,
+					purchaseOrder,
+					totalCIF,
+					currency,
+					incoterms: incoterms,
+					description,
+					typePayment,
+					downPayment,
+					MasterUnit: {
+						connect: { id: dataUser.unitId },
+					},
+					spb: {
+						connect: { id: spbId },
+					},
+					fileUrl,
+					staff: {
+						connect: { id: dataUser.id },
+					},
+					customer: {
+						connect: { id: customerId },
+					},
+					costSummary: {
+						create: additionalCharges?.map((item) => ({
+							amount: item.amount,
+							description: item.description,
+							type: item.type,
+						})), // Assuming costSummary is structured correctly
+					},
+				},
 			});
-			if (existing && !existing.deletedAt) {
-				throw new BadRequestException('SPB ini sudah memiliki Invoice RN Ekspor');
-			}
-
-			if (existing) {
-				// Invoice lama sudah di-soft delete. InvoiceEkspor.spbId bersifat unik, jadi barisnya dipakai ulang.
-				await tx.costSummary.deleteMany({ where: { invoiceId: existing.id } });
-				await tx.invoiceEkspor.update({
-					where: { id: existing.id },
-					data: {
-						invoiceNumber,
-						proformaNumber,
-						date: dayjs(date) as any,
-						purchaseOrder,
-						totalCIF,
-						currency,
-						incoterms: incoterms,
-						description,
-						typePayment,
-						downPayment,
-						fileUrl,
-						deletedAt: null,
-						status: 'HUTANG',
-						paymentDate: null,
-						donePayment: 0,
-						MasterUnit: { connect: { id: dataUser.unitId } },
-						staff: { connect: { id: dataUser.id } },
-						customer: { connect: { id: customerId } },
-						costSummary: { create: costSummaryData },
-					},
-				});
-			} else {
-				await tx.invoiceEkspor.create({
-					data: {
-						invoiceNumber,
-						proformaNumber,
-						date: dayjs(date) as any,
-						purchaseOrder,
-						totalCIF,
-						currency,
-						incoterms: incoterms,
-						description,
-						typePayment,
-						downPayment,
-						MasterUnit: {
-							connect: { id: dataUser.unitId },
-						},
-						spb: {
-							connect: { id: spbId },
-						},
-						fileUrl,
-						staff: {
-							connect: { id: dataUser.id },
-						},
-						customer: {
-							connect: { id: customerId },
-						},
-						costSummary: {
-							create: costSummaryData,
-						},
-					},
-				});
-			}
 
 			await tx.sPB.update({
 				where: {
@@ -144,7 +103,7 @@ export class InvoiceEksporService {
 
 		const skip = (page - 1) * limit;
 		const take = +limit;
-		let whereCondition: any = { deletedAt: null };
+		let whereCondition: any = {};
 
 		if (invoiceNumber) {
 			whereCondition.invoiceNumber = {
@@ -239,7 +198,7 @@ export class InvoiceEksporService {
 
 	findOne(id: string) {
 		return this.prisma.invoiceEkspor.findUnique({
-			where: { id, deletedAt: null },
+			where: { id },
 			include: {
 				customer: true,
 				costSummary: true,
@@ -311,19 +270,7 @@ export class InvoiceEksporService {
 		});
 	}
 
-	async remove(id: string) {
-		const invoice = await this.prisma.invoiceEkspor.findUnique({
-			where: { id },
-			select: { id: true, deletedAt: true },
-		});
-		if (!invoice || invoice.deletedAt) {
-			throw new NotFoundException('Invoice RN Ekspor tidak ditemukan');
-		}
-
-		// Soft delete; nomor invoice diganti UUID karena kolomnya unik. spbId tetap (SPB hanya boleh dihapus setelah invoice ini dihapus).
-		return this.prisma.invoiceEkspor.update({
-			where: { id },
-			data: { deletedAt: nowWIBString(), invoiceNumber: randomUUID() },
-		});
+	remove(id: string) {
+		return this.prisma.invoiceEkspor.delete({ where: { id } });
 	}
 }

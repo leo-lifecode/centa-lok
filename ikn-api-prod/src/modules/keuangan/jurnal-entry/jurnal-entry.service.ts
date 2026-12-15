@@ -21,14 +21,7 @@ export class JurnalEntryService {
 		const code = await this.shareModuleService.getNextCode('JournalEntry', 'numberJurnal', 'JRN', plus);
 		return code;
 	}
-	/**
-	 * Jurnal Umum mengikuti pola mirror Jurnal Khusus (Kas Keluar antar-unit):
-	 * - Jurnal utama (unit header): baris unit header apa adanya. Baris milik unit lain diganti
-	 *   akun penampung '8888' di unit header dengan nilai yang sama (jurnal utama tetap seimbang).
-	 * - Jurnal mirror (satu per unit lain, createdBy = pembuat supaya tampil di daftar Jurnal Umum):
-	 *   baris asli unit tersebut + satu baris '8888' penyeimbang ('Sesuaikan Akun').
-	 * Mirror tidak disinkronkan lagi ke jurnal utama setelah dibuat (sama seperti Jurnal Khusus).
-	 */
+
 	async create(createJurnalEntryDto: CreateJurnalEntryDto, decoded: DecodeTokenType) {
 		const TMP_ACCOUNT = '8888';
 		const round = (value: number) => Math.round((Number(value) || 0) * 100) / 100;
@@ -109,7 +102,7 @@ export class JurnalEntryService {
 					await prismaTrans.journalEntry.create({
 						data: {
 							date: createJurnalEntryDto.date,
-							description: 'Mirror TMP: jurnal umum',
+							description: `Mirror TMP: ${createJurnalEntryDto.description || '-'}`,
 							referenceNumber: createJurnalEntryDto.referenceNumber,
 							numberJurnal: mirrorNumbers[index],
 							createdBy: decoded.name || 'System',
