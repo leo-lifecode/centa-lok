@@ -458,6 +458,7 @@ export class InventorisService {
 				},
 				where: {
 					productId,
+					deletedAt: null,
 					transactionDate: {
 						gte: new Date(`${year}-01-01T00:00:00.000Z`),
 						lt: new Date(`${year}-12-31T00:00:00.000Z`),
@@ -467,6 +468,7 @@ export class InventorisService {
 			this.prisma.inventoryTransaction.count({
 				where: {
 					productId,
+					deletedAt: null,
 					transactionDate: {
 						gte: new Date(`${year}-01-01T00:00:00.000Z`),
 						lt: new Date(`${year}-12-31T00:00:00.000Z`),
