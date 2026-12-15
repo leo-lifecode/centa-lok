@@ -115,13 +115,11 @@ export class ProductService {
 					productId: product.finishedGoodId,
 					transactionType: 'IN',
 					unit: product.unit,
-					deletedAt: null,
 				};
 				const whereOut: any = {
 					productId: product.finishedGoodId,
 					transactionType: 'OUT',
 					unit: product.unit,
-					deletedAt: null,
 				};
 
 				if (date) {
