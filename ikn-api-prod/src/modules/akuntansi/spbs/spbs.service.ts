@@ -1017,7 +1017,31 @@ export class SpbsService {
 				throw new NotFoundException('SPB tidak ditemukan');
 			}
 
-			if (spb.invoice.length > 0 || spb.invoiceEkspor || spb.InvoiceDetail.length > 0) {
+			if (spb.InvoiceDetail.length > 0) {
+				throw new BadRequestException('SPB masih memiliki invoice. Hapus invoice terlebih dahulu.');
+			}
+
+			if (spb.typeSalesSPb === 'RN_EKSPOR') {
+				// RN Ekspor: Invoice RN Ekspor (tabel InvoiceEkspor) harus dihapus lebih dulu
+				if (spb.invoiceEkspor) {
+					throw new BadRequestException('SPB masih memiliki Invoice RN Ekspor. Hapus Invoice RN Ekspor terlebih dahulu.');
+				}
+
+				// Jika hanya ada invoice otomatis di tabel Invoice, hapus invoice tersebut bersama SPB
+				const invoices = await tx.invoice.findMany({
+					where: { spbId: spb.id },
+					select: { id: true, paymentDate: true },
+				});
+				const invoiceIds = invoices.map((inv) => inv.id);
+				if (invoiceIds.length > 0) {
+					const paidCount = await tx.cashBankTransaction.count({ where: { invoiceId: { in: invoiceIds } } });
+					if (paidCount > 0 || invoices.some((inv) => inv.paymentDate)) {
+						throw new BadRequestException('Invoice SPB sudah memiliki pembayaran, tidak dapat dihapus.');
+					}
+					await tx.invoiceTax.deleteMany({ where: { invoiceId: { in: invoiceIds } } });
+					await tx.invoice.deleteMany({ where: { id: { in: invoiceIds } } });
+				}
+			} else if (spb.invoice.length > 0 || spb.invoiceEkspor) {
 				throw new BadRequestException('SPB masih memiliki invoice. Hapus invoice terlebih dahulu.');
 			}
 			if (spb.journalEntry.some((j) => j.isPosted && !j.deletedAt)) {
