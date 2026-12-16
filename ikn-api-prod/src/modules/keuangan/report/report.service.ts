@@ -950,7 +950,7 @@ export class ReportService {
 
 			// ✅ initialBalance BankAccount selalu diperlakukan sebagai debit
 			const initialBalanceSum = account.bankAccount
-				.filter((ba) => ba.isPosted)
+				.filter((ba) => ba.isPosted === 'Y')
 				.reduce((acc, ba) => acc + Number(ba.initialBalance), 0);
 
 			let fromJournal = 0;
