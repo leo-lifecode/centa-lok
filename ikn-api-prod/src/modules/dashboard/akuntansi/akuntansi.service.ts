@@ -347,6 +347,8 @@ export class AkuntansiService {
 
 		const where: any = {
 			deletedAt: null,
+			// Hanya akun bank yang sudah diposting; yang di-revert / belum diposting tidak tampil di kartu.
+			isPosted: 'Y',
 			...(unitId && { unitId }),
 		};
 
