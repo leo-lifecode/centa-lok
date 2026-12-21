@@ -47,6 +47,7 @@ export interface ItemsType {
   finishedGoodId: string;
   quantity: number;
   Satuan: string;
+  spesifikasi?: string | null;
   createdAt: Date;
   updatedAt: Date;
   deletedAt: null;

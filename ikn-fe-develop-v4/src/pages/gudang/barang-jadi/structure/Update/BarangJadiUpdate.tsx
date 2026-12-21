@@ -133,7 +133,8 @@ export default function BarangJadiUpdate() {
           satuan: item.Satuan || finishedGood?.satuan || '',
           quantity: Number(item.quantity ?? 0),
           nilaiSatuan: Number(finishedGood?.nilaiSatuan ?? 0),
-          spesifikasi: finishedGood?.spesifikasi ?? '',
+          // spesifikasi tersimpan di item penerimaan (bukan di master barang jadi).
+          spesifikasi: item.spesifikasi ?? finishedGood?.spesifikasi ?? '',
           unit: unitValue,
           unitId: unitValue.split('$')[0] || data.unit?.id || '',
           key: String(item.id || finishedGoodId || index),
