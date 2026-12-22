@@ -3208,7 +3208,7 @@ export class TransactionService {
 				}
 
 				// =====================================================
-				// CARI PEMESANAN TERKAIT PEMBAYARAN (RA / RN)
+				// REVERSE PEMBAYARAN INVOICE RA / RN (RUPIAH)
 				// =====================================================
 				const purchaseOrderIds = new Set<string>();
 
@@ -3224,6 +3224,24 @@ export class TransactionService {
 					if (invoice) {
 						if (invoice.spb?.purchaseOrderId) purchaseOrderIds.add(invoice.spb.purchaseOrderId);
 						invoice.InvoiceDetail.forEach((d) => d.SPB?.purchaseOrderId && purchaseOrderIds.add(d.SPB.purchaseOrderId));
+
+						const otherPayments = await tx.cashBankTransaction.count({
+							where: { invoiceId: existing.invoiceId, id: { not: id }, deletedAt: null },
+						});
+
+						const remaining =
+							otherPayments === 0 ? 0 : Math.max(0, Number(invoice.downPayment || 0) - Number(existing.amountInIDR || 0));
+						const isPaid = remaining > 0 && remaining >= Number(invoice.amountWithTax);
+
+						await tx.invoice.update({
+							where: { id: existing.invoiceId },
+							data: {
+								downPayment: remaining > 0 ? remaining : null,
+								status: isPaid ? 'LUNAS' : 'HUTANG',
+								selectionStatus: isPaid ? 'SELECTED' : 'NOT_SELECTED',
+								...(remaining > 0 ? {} : { paymentDate: null }),
+							},
+						});
 					}
 				}
 
