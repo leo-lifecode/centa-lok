@@ -676,6 +676,17 @@ export class OrderDeleveryPraService {
 				);
 			}
 
+			// SPB RN / RN Ekspor lama dibuat tanpa tautan ke pengiriman (deliveryOrderId null).
+			// Untuk data lama itu, tahan penghapusan selama pesanannya masih punya SPB aktif tanpa tautan.
+			const legacySpb = await tx.sPB.count({
+				where: { purchaseOrderId: delivery.purchaseOrderId, deliveryOrderId: null, deletedAt: null },
+			});
+			if (legacySpb > 0) {
+				throw new BadRequestException(
+					'Pengiriman tidak dapat dihapus karena pesanan ini sudah memiliki SPB. Hapus SPB (dan invoice) terlebih dahulu.',
+				);
+			}
+
 			const result = await tx.deliveryOrder.update({
 				where: { id },
 				data: { deletedAt: nowWIBString() },
