@@ -413,12 +413,20 @@ export class OrderPoPraService {
 
 				// 2. Hapus items dan additionalCharges lama
 				// Pengiriman yang sudah dihapus (soft delete) masih menyimpan rincian yang mengacu ke item lama.
+				// Rincian milik pengiriman terhapus dan tidak dipakai SPB dibersihkan agar item bisa dibuat ulang.
+				await tx.deliveryOrderDetail.deleteMany({
+					where: {
+						PurchaseOrderItem: { purchaseOrderId: id },
+						DeliveryOrder: { deletedAt: { not: null } },
+						itemsSPB: { none: {} },
+					},
+				});
 				const staleDeliveryDetail = await tx.deliveryOrderDetail.count({
 					where: { PurchaseOrderItem: { purchaseOrderId: id } },
 				});
 				if (staleDeliveryDetail > 0) {
 					throw new BadRequestException(
-						'Item pemesanan tidak dapat diubah karena pemesanan ini pernah memiliki pengiriman (riwayat pengiriman masih tercatat).',
+						'Item pemesanan tidak dapat diubah karena masih terhubung dengan data pengiriman/SPB.',
 					);
 				}
 				await tx.purchaseOrderItem.deleteMany({
