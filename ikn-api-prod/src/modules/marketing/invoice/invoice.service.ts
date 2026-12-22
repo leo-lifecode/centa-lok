@@ -1,4 +1,4 @@
-import { Injectable, Scope } from '@nestjs/common';
+import { BadRequestException, Injectable, Scope } from '@nestjs/common';
 import { DecodeTokenType } from '@src/modules/auth/authentikasi/authentikasi.controller';
 import { PrismaService } from '@src/modules/common/prisma.service';
 import { nowWIBString } from '@src/shared/utils/glolabalFunc';
@@ -812,6 +812,16 @@ export class InvoiceService {
 			where: { id },
 			select: { typeInvoice: true },
 		});
+
+		// Invoice yang sudah dibayar (pemesanan berstatus APPROVED) tidak boleh dihapus; hapus transaksi pembayarannya dulu.
+		const activePayments = await this.prisma.cashBankTransaction.count({
+			where: { invoiceId: id, deletedAt: null },
+		});
+		if (activePayments > 0) {
+			throw new BadRequestException(
+				'Invoice sudah dibayar (pemesanan berstatus APPROVED). Hapus transaksi pembayaran di Keuangan > Uang Masuk Bank terlebih dahulu.',
+			);
+		}
 
 		if (invoice?.typeInvoice === 'RN') {
 			return this.prisma.invoice.update({

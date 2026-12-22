@@ -320,6 +320,16 @@ export class InvoiceEksporService {
 			throw new NotFoundException('Invoice RN Ekspor tidak ditemukan');
 		}
 
+		// Invoice yang sudah dibayar (pemesanan berstatus APPROVED) tidak boleh dihapus; hapus transaksi pembayarannya dulu.
+		const activePayments = await this.prisma.cashBankTransaction.count({
+			where: { invoiceEksporId: id, deletedAt: null },
+		});
+		if (activePayments > 0) {
+			throw new BadRequestException(
+				'Invoice sudah dibayar (pemesanan berstatus APPROVED). Hapus transaksi pembayaran di Keuangan > Uang Masuk Bank (Dollar) terlebih dahulu.',
+			);
+		}
+
 		// Soft delete; nomor invoice diganti UUID karena kolomnya unik. spbId tetap (SPB hanya boleh dihapus setelah invoice ini dihapus).
 		return this.prisma.invoiceEkspor.update({
 			where: { id },

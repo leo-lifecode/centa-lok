@@ -14,6 +14,7 @@ import dayjs from 'dayjs';
 import timezone from 'dayjs/plugin/timezone';
 import utc from 'dayjs/plugin/utc';
 import { currencyFormatter, hasAccessButton, umurPiutang } from '@/utils/helper';
+import { handleMessageError } from '@/utils/func/func';
 import { ButtonDetailGroup, ButtonEditGroup } from '@/components/atoms/button/buttonTableGroups';
 import * as InvoiceEksporRNInterfaces from '@pages/marketing-rn-ekspor/invoice-rn-ekspor/interface/InvoiceEksporRNInterfaces';
 import * as InvoiceEksporRNAxios from '@pages/marketing-rn-ekspor/invoice-rn-ekspor/service/InvoiceEksporRNAxios';
@@ -208,7 +209,8 @@ export default function InvoicePageEksporRN({ isFinance = false }: InvoicePagePr
       setIdDelete(id);
       showNotification('success', 'Berhasil', 'Berhasil Hapus Data');
     } catch (e) {
-      showNotification('error', 'Gagal', 'Gagal Hapus Data');
+      const message = handleMessageError(e);
+      showNotification('error', 'Gagal', message);
     }
   };
   const baseColumns = (acc: any): TableColumnsType<InvoiceEksporRNInterfaces.ResponseDataType> => [
