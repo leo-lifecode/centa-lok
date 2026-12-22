@@ -3208,6 +3208,74 @@ export class TransactionService {
 				}
 
 				// =====================================================
+				// CARI PEMESANAN TERKAIT PEMBAYARAN (RA / RN)
+				// =====================================================
+				const purchaseOrderIds = new Set<string>();
+
+				if (existing.invoiceId) {
+					const invoice = await tx.invoice.findUnique({
+						where: { id: existing.invoiceId },
+						include: {
+							spb: { select: { purchaseOrderId: true } },
+							InvoiceDetail: { select: { SPB: { select: { purchaseOrderId: true } } } },
+						},
+					});
+
+					if (invoice) {
+						if (invoice.spb?.purchaseOrderId) purchaseOrderIds.add(invoice.spb.purchaseOrderId);
+						invoice.InvoiceDetail.forEach((d) => d.SPB?.purchaseOrderId && purchaseOrderIds.add(d.SPB.purchaseOrderId));
+					}
+				}
+
+				// =====================================================
+				// KEMBALIKAN STATUS PEMESANAN (APPROVED -> DELIVERY / WAITING)
+				// hanya bila pesanan tidak punya pembayaran aktif lain
+				// =====================================================
+				if (existing.invoiceEksporId) {
+					const invoiceEkspor = await tx.invoiceEkspor.findUnique({
+						where: { id: existing.invoiceEksporId },
+						select: { purchaseOrder: true },
+					});
+					if (invoiceEkspor?.purchaseOrder) {
+						const po = await tx.purchaseOrder.findFirst({
+							where: { orderNumber: invoiceEkspor.purchaseOrder },
+							select: { id: true },
+						});
+						if (po) purchaseOrderIds.add(po.id);
+					}
+				}
+
+				for (const purchaseOrderId of purchaseOrderIds) {
+					const po = await tx.purchaseOrder.findUnique({
+						where: { id: purchaseOrderId },
+						select: { status: true, orderNumber: true },
+					});
+					if (!po || po.status !== 'APPROVED') continue;
+
+					const otherPoPayments = await tx.cashBankTransaction.count({
+						where: {
+							id: { not: id },
+							deletedAt: null,
+							OR: [
+								{ invoice: { spb: { purchaseOrderId } } },
+								{ invoice: { InvoiceDetail: { some: { SPB: { purchaseOrderId } } } } },
+								{ invoiceEkspor: { purchaseOrder: po.orderNumber } },
+							],
+						},
+					});
+					if (otherPoPayments > 0) continue;
+
+					const activeDeliveries = await tx.deliveryOrder.count({
+						where: { purchaseOrderId, deletedAt: null },
+					});
+
+					await tx.purchaseOrder.update({
+						where: { id: purchaseOrderId },
+						data: activeDeliveries > 0 ? { status: 'DELIVERY' } : { status: 'WAITING', selectionStatus: 'NOT_SELECTED' },
+					});
+				}
+
+				// =====================================================
 				// HAPUS JURNAL DAN DETAIL
 				// =====================================================
 				await tx.journalAdjustmentSuggestion.deleteMany({
