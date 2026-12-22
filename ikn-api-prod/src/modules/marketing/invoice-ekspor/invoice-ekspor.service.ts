@@ -314,7 +314,7 @@ export class InvoiceEksporService {
 	async remove(id: string) {
 		const invoice = await this.prisma.invoiceEkspor.findUnique({
 			where: { id },
-			select: { id: true, deletedAt: true, purchaseOrder: true },
+			select: { id: true, deletedAt: true },
 		});
 		if (!invoice || invoice.deletedAt) {
 			throw new NotFoundException('Invoice RN Ekspor tidak ditemukan');
@@ -335,31 +335,6 @@ export class InvoiceEksporService {
 			data: { deletedAt: nowWIBString(), invoiceNumber: randomUUID() },
 		});
 
-		// Pembayaran sudah ada: pemesanan APPROVED dikembalikan ke DELIVERY (ada pengiriman aktif) atau WAITING,
-		// selama tidak ada pembayaran aktif lain untuk pesanan yang sama.
-		if (warning && invoice.purchaseOrder) {
-			const po = await this.prisma.purchaseOrder.findFirst({
-				where: { orderNumber: invoice.purchaseOrder },
-				select: { id: true, status: true },
-			});
-			if (po && po.status === 'APPROVED') {
-				const otherPayments = await this.prisma.cashBankTransaction.count({
-					where: {
-						deletedAt: null,
-						invoiceEkspor: { id: { not: id }, purchaseOrder: invoice.purchaseOrder },
-					},
-				});
-				if (otherPayments === 0) {
-					const activeDeliveries = await this.prisma.deliveryOrder.count({
-						where: { purchaseOrderId: po.id, deletedAt: null },
-					});
-					await this.prisma.purchaseOrder.update({
-						where: { id: po.id },
-						data: activeDeliveries > 0 ? { status: 'DELIVERY' } : { status: 'WAITING', selectionStatus: 'NOT_SELECTED' },
-					});
-				}
-			}
-		}
 		return { ...deleted, warning };
 	}
 }
