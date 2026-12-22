@@ -692,13 +692,13 @@ export class OrderDeleveryPraService {
 				data: { deletedAt: nowWIBString() },
 			});
 
-			// Jika tidak ada lagi pengiriman aktif, pemesanan kembali ke WAITING (hanya bila masih DELIVERY).
+			// Jika tidak ada lagi pengiriman aktif, pemesanan kembali ke WAITING (dari DELIVERY maupun APPROVED).
 			const remaining = await tx.deliveryOrder.count({
 				where: { purchaseOrderId: delivery.purchaseOrderId, deletedAt: null },
 			});
 			if (remaining === 0) {
 				await tx.purchaseOrder.updateMany({
-					where: { id: delivery.purchaseOrderId, status: 'DELIVERY' },
+					where: { id: delivery.purchaseOrderId, status: { in: ['DELIVERY', 'APPROVED'] } },
 					data: { status: 'WAITING', selectionStatus: 'NOT_SELECTED' },
 				});
 			}

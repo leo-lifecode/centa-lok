@@ -60,9 +60,11 @@ export default function InvoicePage() {
   const drop = useDropInvoice();
   const [dropModalOpen, setDropModalOpen] = useState(false);
   const [selectedDropId, setSelectedDropId] = useState<string | null>(null);
+  const [selectedDropPaid, setSelectedDropPaid] = useState(false);
 
-  const openDropModal = (id: string) => {
+  const openDropModal = (id: string, paid = false) => {
     setSelectedDropId(id);
+    setSelectedDropPaid(paid);
     setDropModalOpen(true);
   };
 
@@ -342,7 +344,7 @@ export default function InvoicePage() {
       width: 200,
       fixed: 'right',
       align: 'center',
-      render: (id: string) => (
+      render: (id: string, record: any) => (
         <Space>
           <ButtonDetailGroup
             disabled={!hasAccessButton(acc, '/invoice', 'view')}
@@ -354,7 +356,7 @@ export default function InvoicePage() {
             onClick={() => handleEdit(id)}
           />
 
-          <Button type="primary" danger icon={<DeleteOutlined />} onClick={() => openDropModal(id)}>
+          <Button type="primary" danger icon={<DeleteOutlined />} onClick={() => openDropModal(id, record?.status === 'LUNAS' || Number(record?.downPayment) > 0)}>
             Delete
           </Button>
         </Space>
@@ -457,6 +459,11 @@ export default function InvoicePage() {
           >
             Apakah anda yakin untuk menghapus data invoice ini?
           </p>
+          {selectedDropPaid && (
+            <p style={{ color: '#d46b08', margin: '8px auto 0', maxWidth: 380, fontSize: 14 }}>
+              Invoice ini sudah dibayar di Uang Masuk Bank, tetap lanjutkan hapus?
+            </p>
+          )}
 
           <div
             style={{

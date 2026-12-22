@@ -290,7 +290,7 @@ export default function InvoicePageEksporRN({ isFinance = false }: InvoicePagePr
       width: 200,
       fixed: 'right',
       align: 'center',
-      render: (id: string) => (
+      render: (id: string, record: any) => (
         <Space>
           <ButtonDetailGroup
             disabled={!hasAccessButton(acc, '/invoice-rn-ekspor', 'view')}
@@ -301,7 +301,11 @@ export default function InvoicePageEksporRN({ isFinance = false }: InvoicePagePr
             onClick={() => handleEdit(id)}
           />
           <Popconfirm
-            title="Apakah Anda yakin ingin menghapus data ini?"
+            title={
+              record?.status === 'LUNAS' || Number(record?.donePayment) > 0
+                ? 'Invoice ini sudah dibayar di Uang Masuk Bank, tetap lanjutkan hapus?'
+                : 'Apakah Anda yakin ingin menghapus data ini?'
+            }
             okText="Ya"
             cancelText="Batal"
             disabled={isFinance}
