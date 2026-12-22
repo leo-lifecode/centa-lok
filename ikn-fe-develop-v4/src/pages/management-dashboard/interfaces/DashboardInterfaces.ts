@@ -98,6 +98,21 @@ export interface WarehouseSummaryData {
     finishedGood: number;
     rawMaterial: any[];
   };
+
+  totalStockFinishedGoodRN: number;
+  totalStockFinishedGoodRA: number;
+
+  // Stok Finished Good berdasarkan kategori
+  stockFinishedGoodByCategoryRN: Array<{
+    categoryName: string;
+    totalStock: number;
+  }>;
+
+  stockFinishedGoodByCategoryRA: Array<{
+    categoryName: string;
+    totalStock: number;
+  }>;
+
   stockMovementToday: {
     finishedGood: {
       byUnit: Array<{

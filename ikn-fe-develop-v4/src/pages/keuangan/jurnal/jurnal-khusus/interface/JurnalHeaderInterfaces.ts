@@ -32,7 +32,6 @@ export interface JournalDetailType {
   id: string;
   journalEntryId: string;
   unitId?: string | null;
-  description?: string | null;
   fixedAssetId: string | null;
   accountCode: string;
   debit: number;

@@ -414,25 +414,31 @@ export default function PenegeluaranBarang() {
       align: 'center',
 
       render: (_: unknown, record: DataType) => {
-        const journal = Array.isArray(record.journalEntry)
-          ? record.journalEntry[0]
-          : record.journalEntry;
+        // Status diambil dari header RawMaterialIssue.
+        const status = record.status?.toUpperCase();
 
-        const isPosted = journal?.isPosted === true;
-        const isReverted = journal?.isRevert === 'Y' && journal?.status === 'CANCELLED';
+        const isDraft = status === 'DRAFT';
+        const isPosted = status === 'POSTED';
 
-        const isDraft =
-          journal?.isPosted === false && journal?.isRevert === 'N' && journal?.status === 'DRAFT';
+        // Ambil data jurnal, baik berbentuk object maupun array.
+        const journalEntries = Array.isArray(record.journalEntry)
+          ? record.journalEntry
+          : record.journalEntry
+            ? [record.journalEntry]
+            : [];
 
-        // Hak akses
+        // Cek apakah jurnal sudah diposting.
+        const isJournalPosted = journalEntries.some((journal) => journal.isPosted === true);
+
+        // Hak akses user.
         const canView = hasAccessButton(acc, '/raw-material-issue', 'view');
         const canEdit = hasAccessButton(acc, '/raw-material-issue', 'edit');
 
-        // Kondisi tombol berdasarkan status transaksi.
-        const canAdjust = (isDraft || isReverted) && !isPosted;
-        const canRemove = (isDraft || isReverted) && !isPosted;
-        const canPost = (isDraft || isReverted) && !isPosted;
-        const canRevert = isPosted && journal?.isRevert === 'N';
+        // Aturan tombol berdasarkan status RawMaterialIssue.
+        const canAdjust = isDraft && canEdit;
+        const canRemove = isDraft && canEdit;
+        const canPost = isDraft && canEdit;
+       const canRevert = isPosted && !isJournalPosted && canEdit;
 
         return (
           <Space wrap>
@@ -444,7 +450,7 @@ export default function PenegeluaranBarang() {
               onClick={() => handleEdit(record.id)}
               disabled={!canAdjust}
             >
-              Penyesuaian
+              Edit
             </Button>
 
             <Popconfirm
@@ -460,27 +466,24 @@ export default function PenegeluaranBarang() {
             </Popconfirm>
 
             <Popconfirm
-              title={
-                isReverted
-                  ? 'Apakah Anda yakin ingin melakukan Posting ulang?'
-                  : 'Apakah Anda yakin ingin melakukan Posting?'
-              }
-              description="Stok dan saldo buku besar akan diperbarui."
-              okText={isReverted ? 'Ya, Posting Ulang' : 'Ya, Posting'}
+              title="Apakah Anda yakin ingin melakukan Posting?"
+              description="Pengeluaran akan diposting dan stok bahan mentah akan dikurangi."
+              okText="Ya, Posting"
               cancelText="Batal"
-              disabled={!canPost || !canEdit}
+              disabled={!canPost}
               onConfirm={() => handlePost(record.id)}
             >
-              <Button type="primary" disabled={!canPost || !canEdit}>
-                {isReverted ? 'Posting' : 'Posting'}
+              <Button type="primary" disabled={!canPost}>
+                Posting
               </Button>
             </Popconfirm>
+
             <Popconfirm
               title="Apakah Anda yakin ingin melakukan Revert?"
-              description="Stok bahan mentah akan dikembalikan dan dampak jurnal pada General Ledger akan dibalik."
+              description="Stok bahan mentah akan dikembalikan."
               okText="Ya, Revert"
               cancelText="Batal"
-              disabled={!canRevert || !canEdit}
+              disabled={!canRevert}
               onConfirm={() => handleRevert(record.id)}
             >
               <Button
@@ -488,7 +491,7 @@ export default function PenegeluaranBarang() {
                 danger
                 style={{ background: 'orange' }}
                 icon={<ArrowLeft />}
-                disabled={!canRevert || !canEdit}
+                disabled={!canRevert}
               >
                 Revert
               </Button>

@@ -206,7 +206,7 @@ export default function InvoicePageEksporRN({ isFinance = false }: InvoicePagePr
     try {
       await InvoiceEksporRNAxios.delInvoice(id);
       setIdDelete(id);
-      showNotification('success', 'Berhasil', 'Invoice berhasil dihapus');
+      showNotification('success', 'Berhasil', 'Berhasil Hapus Data');
     } catch (e) {
       showNotification('error', 'Gagal', 'Gagal Hapus Data');
     }

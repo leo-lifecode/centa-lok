@@ -12,7 +12,7 @@ import TitleCardAdd from '@/components/atoms/Cards/titleCardAdd';
 import Buttonback from '@/components/atoms/button/buttonBack';
 import ButtonAdd from '@/components/atoms/button/buttonAdd';
 import TitleCardItems from '@/components/atoms/Cards/Items/titleCardItems';
-import * as BarangMentahInterfaces from '@/pages/gudang/barang-mentah/interface/BarangMentahInterfaces';
+import * as BarangMentahInterfaces from '@/pages/gudang/barang-mentah-issue/interface/BarangMentahIssueInterfaces';
 import { showNotification } from '@/contexts/services/notificationService';
 import { ButtonEditGroup } from '@/components/atoms/button/buttonTableGroups';
 import { DeleteOutlined } from '@ant-design/icons';
@@ -30,39 +30,38 @@ export default function BarangMentahIssueAdd() {
   const onFinish = async (values: any) => {
     try {
       setLoading(true);
-      const picked = dataSourceItems.map(
-        ({
-          masterRawMaterialId,
-          quantity,
-          Satuan,
-          nilaiSatuan,
-          accountCode,
-          accountName,
-        }: BarangMentahInterfaces.ItemsType) => ({
-          masterRawMaterialId,
-          quantity: Number(String(quantity).replace(',', '.')),
-          Satuan,
-          nilaiSatuan,
-          accountCode,
-          accountName,
-        })
-      );
 
-      values = {
-        ...values,
+      const picked = dataSourceItems.map((item) => ({
+        masterRawMaterialId: item.masterRawMaterialId,
+        quantity: Number(String(item.quantity).replace(',', '.')),
+        Satuan: item.Satuan,
+        nilaiSatuan: Number(item.nilaiSatuan),
+      }));
+
+      const payload = {
+        documentCode: values.documentCode,
+        documentNo: values.documentNo,
+        keterangan: values.keterangan,
         date: handleDate(values.date),
+        diPergunakan: values.diPergunakan,
         items: picked,
       };
-      await BarangMentahIssueAxios.posBarangMentahIssue(values);
+
+      await BarangMentahIssueAxios.posBarangMentahIssue(payload);
+
       showNotification('success', 'Berhasil', 'Berhasil Menambahkan Data');
+
+      form.resetFields();
+      formItems.resetFields();
+      setDataSourceItems([]);
+
       setTimeout(() => {
         navigate('/raw-material-issue');
       }, 2000);
-      setLoading(false);
-      form.resetFields();
     } catch (e) {
-      setLoading(false);
       showNotification('error', 'Gagal', 'Gagal Menambahkan Data');
+    } finally {
+      setLoading(false);
     }
   };
 

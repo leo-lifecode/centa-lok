@@ -11,7 +11,7 @@ import TitleCardEdit from '@/components/atoms/Cards/titleCardEdit';
 import Buttonback from '@/components/atoms/button/buttonBack';
 import ButtonEdit from '@/components/atoms/button/buttonEdit';
 import TitleCardItems from '@/components/atoms/Cards/Items/titleCardItems';
-import * as BarangMentahInterfaces from '@/pages/gudang/barang-mentah/interface/BarangMentahInterfaces';
+import * as BarangMentahInterfaces from '@/pages/gudang/barang-mentah-issue/interface/BarangMentahIssueInterfaces';
 import { showNotification } from '@/contexts/services/notificationService';
 import { ButtonEditGroup } from '@/components/atoms/button/buttonTableGroups';
 import { DeleteOutlined } from '@ant-design/icons';
@@ -108,7 +108,7 @@ export default function BarangMentahIssueUpdate() {
         quantity <= 0 ||
         !Number.isFinite(nilaiSatuan) ||
         nilaiSatuan < 0 ||
-        !item.accountCode
+        !item.Satuan
       );
     });
 
@@ -145,12 +145,9 @@ export default function BarangMentahIssueUpdate() {
             quantity,
             Satuan: item.Satuan,
             nilaiSatuan,
-            accountCode: item.accountCode,
-            accountName: item.accountName,
           };
         }),
       };
-
       // Hanya menyimpan penyesuaian.
       // Jangan panggil Posting dari halaman ini.
       await BarangMentahIssueAxios.updateBarangMentahIssue(id, payload);
@@ -158,7 +155,7 @@ export default function BarangMentahIssueUpdate() {
       showNotification(
         'success',
         'Berhasil',
-        'Penyesuaian pengeluaran berhasil disimpan. Silakan lakukan Posting melalui tombol Posting.'
+        'Penyesuaian pengeluaran berhasil disimpan. Data masih berstatus DRAFT dan belum memengaruhi stok maupun jurnal.'
       );
 
       navigate('/raw-material-issue');

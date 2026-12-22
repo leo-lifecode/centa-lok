@@ -5,6 +5,7 @@ import { DecodeTokenType } from '@src/modules/auth/authentikasi/authentikasi.con
 import { PrismaService } from '@src/modules/common/prisma.service';
 import { ShareModuleService } from '@src/modules/share-module/share-module.service';
 import { nowWIB, nowWIBString } from '@src/shared/utils/glolabalFunc';
+import { randomUUID } from 'crypto';
 import dayjs from 'dayjs';
 import { CreateSpbDto } from './dto/create-spb.dto';
 import { GetSpbsDto } from './dto/get-spb.dto';
@@ -629,7 +630,7 @@ export class SpbsService {
 
 		const skip = (page - 1) * limit;
 		const take = +limit;
-		const whereCondition: any = {};
+		const whereCondition: any = { deletedAt: null };
 
 		if (!(decoded.isRoot === 'Y' || decoded.isPusat)) {
 			whereCondition.unitId = decoded.unitId;
@@ -738,6 +739,7 @@ export class SpbsService {
 		return this.prisma.sPB.findUnique({
 			where: {
 				id,
+				deletedAt: null,
 			},
 			include: {
 				spbTax: true,
@@ -759,6 +761,7 @@ export class SpbsService {
 		return this.prisma.itemsSPB.findMany({
 			where: {
 				orderNumber: orderNumber,
+				deletedAt: null,
 			},
 			include: {
 				spb: {
@@ -777,6 +780,7 @@ export class SpbsService {
 				const existingSpb = await tx.sPB.findUnique({
 					where: {
 						id,
+						deletedAt: null,
 					},
 					include: {
 						itemsSPB: true,
@@ -859,6 +863,7 @@ export class SpbsService {
 					where: {
 						purchaseOrderId: existingSpb.purchaseOrderId,
 						typeSalesSPb: 'RA',
+						deletedAt: null,
 					},
 					include: {
 						itemsSPB: true,
@@ -906,6 +911,7 @@ export class SpbsService {
 				const oldInventoryTransactions = await tx.inventoryTransaction.findMany({
 					where: {
 						sourceId: id,
+						deletedAt: null,
 					},
 				});
 
@@ -1008,33 +1014,70 @@ export class SpbsService {
 				where: { id },
 				include: {
 					invoice: { where: { deletedAt: null }, select: { id: true } },
-					invoiceEkspor: { select: { id: true } },
-					InvoiceDetail: { select: { id: true } },
-					journalEntry: { select: { id: true, isPosted: true, deletedAt: true } },
+					invoiceEkspor: { select: { id: true, deletedAt: true } },
+					InvoiceDetail: { where: { deletedAt: null }, select: { id: true } },
+					journalEntry: { where: { deletedAt: null }, select: { id: true, isPosted: true } },
 				},
 			});
-			if (!spb) {
+			if (!spb || spb.deletedAt) {
 				throw new NotFoundException('SPB tidak ditemukan');
 			}
 
-			if (spb.invoice.length > 0 || spb.invoiceEkspor || spb.InvoiceDetail.length > 0) {
+			const hasActiveInvoiceEkspor = !!spb.invoiceEkspor && !spb.invoiceEkspor.deletedAt;
+			const deletedAt = nowWIBString();
+
+			if (spb.InvoiceDetail.length > 0) {
 				throw new BadRequestException('SPB masih memiliki invoice. Hapus invoice terlebih dahulu.');
 			}
-			if (spb.journalEntry.some((j) => j.isPosted && !j.deletedAt)) {
+
+			if (spb.typeSalesSPb === 'RN_EKSPOR') {
+				// RN Ekspor: Invoice RN Ekspor (tabel InvoiceEkspor) harus dihapus lebih dulu
+				if (hasActiveInvoiceEkspor) {
+					throw new BadRequestException('SPB masih memiliki Invoice RN Ekspor. Hapus Invoice RN Ekspor terlebih dahulu.');
+				}
+
+				// Jika hanya ada invoice otomatis di tabel Invoice, invoice tersebut ikut di-soft delete bersama SPB
+				const invoices = await tx.invoice.findMany({
+					where: { spbId: spb.id, deletedAt: null },
+					select: { id: true, paymentDate: true },
+				});
+				const invoiceIds = invoices.map((inv) => inv.id);
+				if (invoiceIds.length > 0) {
+					const paidCount = await tx.cashBankTransaction.count({ where: { invoiceId: { in: invoiceIds } } });
+					if (paidCount > 0 || invoices.some((inv) => inv.paymentDate)) {
+						throw new BadRequestException('Invoice SPB sudah memiliki pembayaran, tidak dapat dihapus.');
+					}
+					for (const inv of invoices) {
+						// nomor invoice diganti UUID seperti invoice.remove agar nomor lama bebas dipakai kembali
+						await tx.invoice.update({
+							where: { id: inv.id },
+							data: { deletedAt, invoiceNumber: randomUUID() },
+						});
+					}
+				}
+			} else if (spb.invoice.length > 0 || hasActiveInvoiceEkspor) {
+				throw new BadRequestException('SPB masih memiliki invoice. Hapus invoice terlebih dahulu.');
+			}
+
+			if (spb.journalEntry.some((j) => j.isPosted)) {
 				throw new BadRequestException('SPB memiliki jurnal yang sudah diposting. Revert jurnal terlebih dahulu.');
 			}
 
-			// Jurnal otomatis SPB (DRAFT) ikut dihapus agar tidak menjadi data yatim
+			// Jurnal otomatis SPB (DRAFT) ikut di-soft delete agar tidak menjadi data yatim
 			const journalIds = spb.journalEntry.map((j) => j.id);
 			if (journalIds.length > 0) {
-				await tx.journalEntryDetail.deleteMany({ where: { journalEntryId: { in: journalIds } } });
-				await tx.journalEntry.deleteMany({ where: { id: { in: journalIds } } });
+				await tx.journalEntryDetail.updateMany({
+					where: { journalEntryId: { in: journalIds }, deletedAt: null },
+					data: { deletedAt },
+				});
+				await tx.journalEntry.updateMany({ where: { id: { in: journalIds } }, data: { deletedAt } });
 			}
 
-			await tx.sPBTax.deleteMany({ where: { spbId: spb.id } });
-			await tx.inventoryTransaction.deleteMany({ where: { sourceId: spb.id } });
-			await tx.itemsSPB.deleteMany({ where: { spbId: spb.id } });
-			await tx.sPB.delete({ where: { id: spb.id } });
+			await tx.sPBTax.updateMany({ where: { spbId: spb.id, deletedAt: null }, data: { deletedAt } });
+			// InventoryTransaction di-soft delete; pembaca stok harus memfilter deletedAt: null
+			await tx.inventoryTransaction.updateMany({ where: { sourceId: spb.id, deletedAt: null }, data: { deletedAt } });
+			await tx.itemsSPB.updateMany({ where: { spbId: spb.id, deletedAt: null }, data: { deletedAt } });
+			await tx.sPB.update({ where: { id: spb.id }, data: { deletedAt } });
 
 			if (spb.deliveryOrderId) {
 				await tx.deliveryOrder.update({

@@ -33,6 +33,7 @@ type DashboardCardProps = {
     end?: string;
   };
   onDetail?: () => void;
+  onCategory?: () => void;
   theme: keyof typeof THEME;
   icon?: React.ReactNode;
   isInOut?: 'in' | 'out' | null;
@@ -148,6 +149,7 @@ const DashboardCard = ({
   percentageShow = true,
   period,
   onDetail,
+  onCategory,
   theme,
   icon,
   isInOut = null,
@@ -280,64 +282,81 @@ const DashboardCard = ({
       </div>
 
       {/* Footer */}
-      {(percentageShow || onDetail) && (
+      {(percentageShow || onDetail || onCategory) && (
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
+            justifyContent: 'space-between',
             gap: 8,
             marginTop: 10,
             paddingTop: 8,
             borderTop: '1px solid rgba(15,23,42,.06)',
           }}
         >
-          {percentageShow && (
-            <>
-              <ProgressBar percent={percent} theme={theme} />
-              <span
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1 }}>
+            {percentageShow && (
+              <>
+                <ProgressBar percent={percent} theme={theme} />
+                <span
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    color: t.accentDark,
+                    minWidth: 30,
+                  }}
+                >
+                  {Math.round(percent * 100)}%
+                </span>
+              </>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {onCategory && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onCategory();
+                }}
                 style={{
-                  fontSize: 10,
-                  fontWeight: 700,
+                  background: '#fff',
+                  border: `1px solid ${t.accent}`,
                   color: t.accentDark,
-                  minWidth: 30,
+                  fontSize: 11,
+                  fontWeight: 600,
+                  height: 26,
+                  padding: '0 12px',
+                  borderRadius: 6,
+                  cursor: 'pointer',
                 }}
               >
-                {Math.round(percent * 100)}%
-              </span>
-            </>
-          )}
+                Kategori
+              </button>
+            )}
 
-          {onDetail && (
-            <button
-              onClick={onDetail}
-              style={{
-                background: t.accent,
-                border: 'none',
-                color: '#fff',
-                fontSize: 11,
-                fontWeight: 600,
-                height: 26,
-                padding: '0 12px',
-                borderRadius: 6,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4,
-                whiteSpace: 'nowrap',
-                boxShadow: '0 1px 2px rgba(15,23,42,.15)',
-                transition: 'background .15s',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = t.accentDark;
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = t.accent;
-              }}
-            >
-              Detail
-              <span style={{ fontSize: 12, lineHeight: 1 }}>→</span>
-            </button>
-          )}
+            {onDetail && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDetail();
+                }}
+                style={{
+                  background: t.accent,
+                  border: 'none',
+                  color: '#fff',
+                  fontSize: 11,
+                  fontWeight: 600,
+                  height: 26,
+                  padding: '0 12px',
+                  borderRadius: 6,
+                  cursor: 'pointer',
+                }}
+              >
+                Detail →
+              </button>
+            )}
+          </div>
         </div>
       )}
     </div>
@@ -353,6 +372,7 @@ const StatCard = ({
   theme,
   icon,
   onDetail,
+  onCategory,
   period,
   isInOut = null,
 }: {
@@ -362,6 +382,7 @@ const StatCard = ({
   theme: SectionTheme;
   icon: React.ReactNode;
   onDetail?: () => void;
+  onCategory?: () => void;
   period?: {};
   isInOut?: 'in' | 'out' | null;
 }) => {
@@ -373,6 +394,7 @@ const StatCard = ({
       percentageShow={false}
       period={period}
       onDetail={onDetail}
+      onCategory={onCategory}
       theme={theme}
       icon={icon}
       isInOut={isInOut}
@@ -428,6 +450,328 @@ const I = {
   calendar: 'M3 4h18v18H3zM16 2v4M8 2v4M3 10h18',
   warehouse:
     'M22 8.35V20a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.35A2 2 0 0 1 3.26 6.5l8-3.33a2 2 0 0 1 1.48 0l8 3.33A2 2 0 0 1 22 8.35zM6 18h12M6 14h12M6 10h12',
+};
+
+// ─── Finished Good Stock Card ────────────────────────────────────────────────
+
+type FinishedGoodCategory = {
+  categoryName: string;
+  totalStock: number;
+};
+
+type FinishedGoodStockCardProps = {
+  title: string;
+  value: number;
+  categories: FinishedGoodCategory[];
+  expanded: boolean;
+  onToggle: () => void;
+  onDetail: () => void;
+};
+
+const FinishedGoodStockCard = ({
+  title,
+  value,
+  categories,
+  expanded,
+  onToggle,
+  onDetail,
+}: FinishedGoodStockCardProps) => {
+  const t = THEME.amber;
+
+  return (
+    <div
+      style={{
+        background: t.cardBg,
+        border: `1px solid ${t.cardBorder}`,
+        borderRadius: 10,
+        padding: 14,
+        position: 'relative',
+        overflow: 'hidden',
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        transition: 'box-shadow .2s, transform .2s',
+        boxShadow: '0 1px 3px rgba(15,23,42,.06)',
+      }}
+      onMouseEnter={(e) => {
+        e.currentTarget.style.boxShadow = '0 6px 16px rgba(15,23,42,.10)';
+        e.currentTarget.style.transform = 'translateY(-1px)';
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.boxShadow = '0 1px 3px rgba(15,23,42,.06)';
+        e.currentTarget.style.transform = 'translateY(0)';
+      }}
+    >
+      {/* Top Accent Line - Sama dengan DashboardCard */}
+      <div
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 3,
+          background: `linear-gradient(90deg, ${t.accentDark}, ${t.accent})`,
+        }}
+      />
+
+      {/* Header */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 8,
+          marginBottom: 10,
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            minWidth: 0,
+          }}
+        >
+          <div
+            style={{
+              width: 26,
+              height: 26,
+              flexShrink: 0,
+              borderRadius: 6,
+              background: t.iconBg,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: t.accentDark,
+            }}
+          >
+            <Icon d={I.packageBox} size={14} />
+          </div>
+
+          <Text
+            style={{
+              color: '#475569',
+              fontSize: 11,
+              fontWeight: 500,
+            }}
+          >
+            {title}
+          </Text>
+        </div>
+
+        <span
+          style={{
+            fontSize: 9,
+            fontWeight: 700,
+            padding: '2px 6px',
+            borderRadius: 4,
+            background: t.badgeBg,
+            border: `1px solid ${t.badgeBorder}`,
+            color: t.accentDark,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          STOK AKTUAL
+        </span>
+      </div>
+
+      {/* Total Stock */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'flex-end',
+          flex: 1,
+          minHeight: 45,
+        }}
+      >
+        <div>
+          <div
+            style={{
+              color: '#0f172a',
+              fontSize: 20,
+              fontWeight: 700,
+              fontFamily: 'monospace',
+            }}
+          >
+            {Number(value || 0).toLocaleString('id-ID')}
+          </div>
+
+          <div style={{ color: '#94a3b8', fontSize: 11 }}>
+            Stok aktual sampai tanggal akhir periode
+          </div>
+        </div>
+      </div>
+
+      {/* Category Content */}
+      {expanded && (
+        <div
+          style={{
+            marginTop: 12,
+            marginBottom: 2,
+            border: '1px solid #e2e8f0',
+            borderRadius: 8,
+            overflow: 'hidden',
+          }}
+        >
+          {/* Category Header */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '9px 12px',
+              background: '#eff6ff',
+              color: '#1d4ed8',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                fontSize: 12,
+                fontWeight: 700,
+              }}
+            >
+              <Icon d={I.packageBox} size={15} />
+              Kategori
+            </div>
+
+            <span
+              style={{
+                fontSize: 10,
+                fontWeight: 700,
+                padding: '3px 8px',
+                borderRadius: 12,
+                background: '#ffffff',
+                border: '1px solid #bfdbfe',
+              }}
+            >
+              {categories.length} Kategori
+            </span>
+          </div>
+
+          {/* Category Items */}
+          {categories.length > 0 ? (
+            categories.map((item, index) => (
+              <div
+                key={`${item.categoryName}-${index}`}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '8px 12px',
+                  borderTop: '1px solid #e2e8f0',
+                  background: '#ffffff',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    minWidth: 0,
+                  }}
+                >
+                  <Icon d={I.packageBox} size={14} />
+
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 600,
+                      color: '#334155',
+                    }}
+                  >
+                    {item.categoryName}
+                  </Text>
+                </div>
+
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: '#0f172a',
+                    background: '#f1f5f9',
+                    padding: '4px 9px',
+                    borderRadius: 5,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {Number(item.totalStock || 0).toLocaleString('id-ID')}
+                </span>
+              </div>
+            ))
+          ) : (
+            <div
+              style={{
+                padding: 12,
+                textAlign: 'center',
+                fontSize: 11,
+                color: '#94a3b8',
+              }}
+            >
+              Tidak ada data kategori
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Footer - Sama dengan DashboardCard */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
+          marginTop: 10,
+          paddingTop: 8,
+          borderTop: '1px solid rgba(15,23,42,.06)',
+        }}
+      >
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggle();
+          }}
+          style={{
+            background: '#fff',
+            border: `1px solid ${t.accent}`,
+            color: t.accentDark,
+            fontSize: 11,
+            fontWeight: 600,
+            height: 26,
+            padding: '0 12px',
+            borderRadius: 6,
+            cursor: 'pointer',
+          }}
+        >
+          Kategori {expanded ? '▲' : '▼'}
+        </button>
+
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onDetail();
+          }}
+          style={{
+            background: t.accent,
+            border: 'none',
+            color: '#fff',
+            fontSize: 11,
+            fontWeight: 600,
+            height: 26,
+            padding: '0 12px',
+            borderRadius: 6,
+            cursor: 'pointer',
+          }}
+        >
+          Detail →
+        </button>
+      </div>
+    </div>
+  );
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -627,6 +971,8 @@ type Period = {
 };
 const ManagementDashboard = () => {
   const navigate = useNavigate();
+
+  const [expandedCategory, setExpandedCategory] = useState<'RN' | 'RA' | null>(null);
   const [selectedPeriod, setSelectedPeriod] = useState<Period>({
     start: dayjs().format('DD/MM/YYYY'),
     end: dayjs().format('DD/MM/YYYY'),
@@ -1144,128 +1490,36 @@ const ManagementDashboard = () => {
       <div style={{ marginBottom: 20 }}>
         <SectionLabel
           label="Warehouse (Gudang)"
-          subtitle="Stok & Pergerakan"
+          subtitle="Finished Good Stock"
           theme="amber"
           icon={<Icon d={I.warehouse} size={13} />}
         />
 
-        <Row gutter={[12, 12]}>
-          <Col xs={24} sm={12} md={12} lg={12}>
-            <StatCard
-              theme="amber"
-              period={selectedPeriod as string}
-              title="SKU Finished Good"
-              value={warehouseData?.sku?.finishedGood || 0}
-              note="Produk aktif"
-              icon={<Icon d={I.box} size={13} />}
+        {/* Khusus Warehouse: tinggi kolom mengikuti kontennya masing-masing */}
+        <Row gutter={[12, 12]} align="top">
+          {/* Total Stock Finished Good RN */}
+          <Col xs={24} sm={12} md={12} lg={12} style={{ alignSelf: 'flex-start' }}>
+            <FinishedGoodStockCard
+              title="Total Stock Finished Good (Unit RN)"
+              value={warehouseData?.totalStockFinishedGoodRN || 0}
+              categories={warehouseData?.stockFinishedGoodByCategoryRN || []}
+              expanded={expandedCategory === 'RN'}
+              onToggle={() => setExpandedCategory(expandedCategory === 'RN' ? null : 'RN')}
               onDetail={() => navigate('/?tab=7')}
             />
           </Col>
 
-          {warehouseData?.sku?.rawMaterial?.map(
-            (item: { unitName: string; count: number }, index: number) => (
-              <Col xs={24} sm={12} md={12} lg={12} key={`raw-material-${index}`}>
-                <StatCard
-                  theme="amber"
-                  period={selectedPeriod as string}
-                  title={`SKU Raw Material (${item.unitName})`}
-                  value={item.count}
-                  note={`Bahan baku (Produk Aktif)`}
-                  icon={<Icon d={I.stack} size={13} />}
-                  onDetail={() => navigate('/?tab=7')}
-                />
-              </Col>
-            )
-          )}
-
-          {warehouseData?.stockMovementToday?.finishedGood?.byUnit?.map(
-            (item: { unitName: string; in: number; out: number }, index: number) => (
-              <Col xs={24} sm={12} md={12} lg={12} key={`stock-in-${index}`}>
-                <StatCard
-                  theme="amber"
-                  period={selectedPeriod as string}
-                  title={`Stock In (Finished)-(${item.unitName})`}
-                  value={item.in}
-                  note={`Unit masuk (${item.unitName})`}
-                  icon={<Icon d={I.arrowDown} size={13} />}
-                  isInOut="in"
-                  onDetail={() => navigate('/?tab=7')}
-                />
-              </Col>
-            )
-          )}
-
-          {warehouseData?.stockMovementToday?.finishedGood?.byUnit?.map(
-            (item: { unitName: string; in: number; out: number }, index: number) => (
-              <Col xs={24} sm={12} md={12} lg={12} key={`stock-out-${index}`}>
-                <StatCard
-                  theme="amber"
-                  period={selectedPeriod as string}
-                  title="Stock Out (Finished)"
-                  value={item.out}
-                  note={`Unit keluar (${item.unitName})`}
-                  icon={<Icon d={I.arrowUp} size={13} />}
-                  isInOut="out"
-                  onDetail={() => navigate('/?tab=7')}
-                />
-              </Col>
-            )
-          )}
-
-          {warehouseData?.stockMovementToday?.rawMaterial?.byUnit?.map(
-            (item: { unitName: string; in: number; out: number }, index: number) => (
-              <Col xs={24} sm={12} md={12} lg={12} key={`stock-in-${index}`}>
-                <StatCard
-                  theme="amber"
-                  period={selectedPeriod as string}
-                  title={`Stock In (Raw)-(${item.unitName})`}
-                  value={item.in}
-                  note={`Kg masuk (${item.unitName})`}
-                  icon={<Icon d={I.arrowDown} size={13} />}
-                  isInOut="in"
-                  onDetail={() => navigate('/?tab=7')}
-                />
-              </Col>
-            )
-          )}
-
-          {warehouseData?.stockMovementToday?.rawMaterial?.byUnit?.map(
-            (item: { unitName: string; in: number; out: number }, index: number) => (
-              <Col xs={24} sm={12} md={12} lg={12} key={`stock-in-${index}`}>
-                <StatCard
-                  theme="amber"
-                  period={selectedPeriod as string}
-                  title={`Stock In (Raw)-(${item.unitName})`}
-                  value={item.out}
-                  note={`Kg keluar (${item.unitName})`}
-                  icon={<Icon d={I.arrowUp} size={13} />}
-                  isInOut="out"
-                  onDetail={() => navigate('/?tab=7')}
-                />
-              </Col>
-            )
-          )}
-
-          {warehouseData?.deliveryOrder?.byUnit.map(
-            (item: { unitName: string; selected: number; total: number }, index: number) => (
-              <Col xs={24} sm={24} md={12} lg={12} key={`delivery-order-${index}`}>
-                <DashboardCard
-                  theme="amber"
-                  period={selectedPeriod}
-                  title={`Delivery Order - ${item.unitName} (Dikirim / Total)`}
-                  icon={<Icon d={I.truckDelivery} size={13} />}
-                  value={
-                    <Tooltip title="Dikirim / Total">
-                      {item.selected} / {item.total}
-                    </Tooltip>
-                  }
-                  subValue="DO terkirim bulan ini"
-                  percent={safePercentage(item.selected, item.total)}
-                  onDetail={() => navigate('/?tab=7')}
-                />
-              </Col>
-            )
-          )}
+          {/* Total Stock Finished Good RA */}
+          <Col xs={24} sm={12} md={12} lg={12} style={{ alignSelf: 'flex-start' }}>
+            <FinishedGoodStockCard
+              title="Total Stock Finished Good (Unit RA)"
+              value={warehouseData?.totalStockFinishedGoodRA || 0}
+              categories={warehouseData?.stockFinishedGoodByCategoryRA || []}
+              expanded={expandedCategory === 'RA'}
+              onToggle={() => setExpandedCategory(expandedCategory === 'RA' ? null : 'RA')}
+              onDetail={() => navigate('/?tab=7')}
+            />
+          </Col>
         </Row>
       </div>
     </div>

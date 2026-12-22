@@ -846,25 +846,36 @@ export class ReportService {
 		const { startDate, endDate, unitId } = query;
 		const accountTypes = await this.prisma.accountType.findMany();
 
-		// Filter dasar SELALU dipasang (jurnal Draft/Revert/terhapus tidak boleh ikut), tanggal hanya bila ada.
-		const baseJournal: any = { isPosted: true, isRevert: 'N', deletedAt: null };
-		const baseOpening: any = { status: 'confirmed', isRevert: 'N', deletedAt: null };
+		let journalWhere: any = {};
+		let openingWhere: any = {};
 		const bankAccountWhere: any = { deletedAt: null };
 
-		// Jika `period` (YYYY-MM) dikirim eksplisit, dipakai apa adanya; selain itu saldo bank dipilih lewat tanggal akun bank.
-		const period: string | undefined = (query as any).period;
+		// Period selalu diturunkan dari startDate (format YYYY-MM), contoh: "2026-01"
+		// Kalau GetReportDto sudah punya field `period` sendiri, prioritaskan itu.
+		const period = (query as any).period ?? (startDate ? dayjs(startDate).format('YYYY-MM') : undefined);
 
 		if (startDate && endDate) {
 			const start = dayjs(startDate).startOf('day').toDate();
 			const end = dayjs(endDate).endOf('day').toDate();
-			baseJournal.date = { gte: start, lte: end };
-			baseOpening.date = { gte: start, lte: end };
-			// Saldo awal rekening bank ikut dihitung selama tanggalnya masuk rentang laporan.
-			if (!period) bankAccountWhere.date = { gte: start, lte: end };
-		}
 
-		let journalWhere: any = { journalEntry: baseJournal };
-		let openingWhere: any = { header: baseOpening };
+			journalWhere = {
+				journalEntry: {
+					date: { gte: start, lte: end },
+					isPosted: true,
+					isRevert: 'N',
+					deletedAt: null,
+				},
+			};
+
+			openingWhere = {
+				header: {
+					date: { gte: start, lte: end },
+					status: 'confirmed',
+					isRevert: 'N',
+					deletedAt: null,
+				},
+			};
+		}
 
 		if (period) {
 			bankAccountWhere.period = period;

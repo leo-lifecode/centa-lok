@@ -347,6 +347,7 @@ export class AkuntansiService {
 
 		const where: any = {
 			deletedAt: null,
+			isPosted: 'Y',
 			...(unitId && { unitId }),
 		};
 

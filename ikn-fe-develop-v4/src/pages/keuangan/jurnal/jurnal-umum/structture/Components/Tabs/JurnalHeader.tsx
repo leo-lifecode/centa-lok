@@ -58,14 +58,14 @@ interface DataTable {
   page: number;
   limit: number;
   total: number;
+  referenceNumber: string;
+  numberJurnal: string;
   postCount: number;
   isGeneral: boolean;
   totalBalance: number | null;
   date: string | null;
   status: string;
   periode: Dayjs | string;
-  numberJurnal: string;
-  referenceNumber: string;
 }
 type DataIndex = keyof DataTable;
 
@@ -254,6 +254,7 @@ function JournalTable({
         </Space>
       </div>
     ),
+
     filterIcon: (filtered: boolean) => (
       <MagnifyingGlass style={{ color: filtered ? '#1677ff' : undefined }} />
     ),
@@ -294,6 +295,7 @@ function JournalTable({
       title: 'Deskripsi',
       dataIndex: 'description',
       key: 'description',
+      // ...getColumnSearchProps('description'),
     },
 
     {
@@ -319,7 +321,7 @@ function JournalTable({
     {
       title: 'Balance',
       dataIndex: 'totalBalance',
-      key: 'status',
+      key: 'totalBalance',
       ...getColumnSearchProps('totalBalance'),
       render: (totalBalance: number) => currencyFormatter(Number(totalBalance || 0)),
     },
@@ -386,7 +388,7 @@ function JournalTable({
   return (
     <div>
       <TableDragDrop
-        scroll={{ x: 'max-content' }} // Hindari overflow
+        scroll={{ x: 'max-content' }}
         titleCard="Data Jurnal Umum"
         baseColumns={columns(access)}
         dataSource={data}
@@ -443,9 +445,9 @@ const JurnalHeader = () => {
     totalBalance: null,
     date: null,
     status: '',
-    periode: dayjs().format('YYYY-MM'),
     numberJurnal: '',
     referenceNumber: '',
+    periode: dayjs().format('YYYY-MM'),
   });
 
   useEffect(() => {
@@ -456,8 +458,8 @@ const JurnalHeader = () => {
     dataTable.status,
     dataTable.periode,
     dataTable.page,
-    dataTable.numberJurnal,
     dataTable.referenceNumber,
+    dataTable.numberJurnal,
   ]);
 
   const fetchData = async () => {

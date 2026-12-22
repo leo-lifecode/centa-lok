@@ -1,4 +1,4 @@
-import { DataType } from '@/pages/gudang/barang-mentah/interface/BarangMentahInterfaces';
+import { CreateRawMaterialIssueType } from '@/pages/gudang/barang-mentah-issue/interface/BarangMentahIssueInterfaces';
 import { filterAndRemoveKeys, ThrowError } from '@/utils/helper';
 import dayjs from 'dayjs';
 import api from '@/api/axiosInstance';
@@ -14,12 +14,11 @@ export interface UpdateBarangMentahIssuePayload {
   keterangan: string;
   diPergunakan: string;
   items: {
+    id?: string;
     masterRawMaterialId: string;
     quantity: number;
     Satuan: string;
     nilaiSatuan: number;
-    accountCode: string;
-    accountName: string;
   }[];
 }
 
@@ -37,7 +36,7 @@ export const fetchGenCodeBarangMentahIssue = async () => {
   }
 };
 
-export const posBarangMentahIssue = async (data: DataType) => {
+export const posBarangMentahIssue = async (data: CreateRawMaterialIssueType) => {
   try {
     const result = await api.post(`/api/v1/gudang/barang-mentah/pengeluaran`, data);
 

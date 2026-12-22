@@ -813,7 +813,6 @@ export class InvoiceService {
 			select: { typeInvoice: true },
 		});
 
-		// Invoice RN: soft delete + lepaskan relasi ke SPB agar SPB bisa dihapus (FK Invoice.spbId = RESTRICT)
 		if (invoice?.typeInvoice === 'RN') {
 			return this.prisma.invoice.update({
 				where: {
@@ -827,7 +826,6 @@ export class InvoiceService {
 			});
 		}
 
-		// Selain invoice RN: perilaku lama (soft delete saja)
 		const uuid = crypto.randomUUID();
 
 		return this.prisma.invoice.update({

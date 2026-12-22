@@ -11,21 +11,36 @@ export interface BarangJadiType {
   spesifikasi: string;
 }
 
-export interface GetBarangJadiType {
-  success: boolean;
-  status: number;
-  message: string;
-  timestamp: Date;
-  data: DataType;
-}
-
 export interface Unit {
   id: string;
   kode: string;
   nama: string;
   createdAt: Date;
   updatedAt: Date;
-  deletedAt: null;
+  deletedAt: Date | null;
+}
+
+export interface ItemsType {
+  id: string;
+  receiptId: string;
+  finishedGoodId: string;
+
+  quantity: number;
+  Satuan: string;
+  nilaiSatuan: number;
+  spesifikasi: string;
+  namaBarang: string;
+  kodeBarang: string;
+  kategori: string;
+
+  createdAt: Date;
+  updatedAt: Date;
+  deletedAt: Date | null;
+
+  productionIssueId: string | null;
+
+  unit: Unit | string;
+  finishedGood: BarangJadiType;
 }
 
 export interface DataType {
@@ -33,34 +48,23 @@ export interface DataType {
   documentCode: string;
   documentNumber: string;
   date: Date;
+
   status: 'DRAFT' | 'POSTED' | 'POSTING' | null;
+
   createdAt: Date;
   updatedAt: Date;
-  deletedAt: null;
+  deletedAt: Date | null;
+
   items: ItemsType[];
   unit: Unit;
 }
 
-export interface ItemsType {
-  id: string;
-  receiptId: string;
-  finishedGoodId: string;
-  quantity: number;
-  Satuan: string;
-  createdAt: Date;
-  updatedAt: Date;
-  deletedAt: null;
-  productionIssueId: null;
-  unit: Unit | string;
-  finishedGood: BarangJadiType;
-}
-
-export interface PayloadBarangJadiType {
-  documentCode: string;
-  documentNumber: string;
-  unitId: string;
-  date: string;
-  items: ItemType[];
+export interface GetBarangJadiType {
+  success: boolean;
+  status: number;
+  message: string;
+  timestamp: Date;
+  data: DataType;
 }
 
 export interface ItemType {
@@ -73,6 +77,14 @@ export interface ItemType {
   kodeBarang: string;
   kategori: string;
   unitId: string;
+}
+
+export interface PayloadBarangJadiType {
+  documentCode: string;
+  documentNumber: string;
+  unitId: string;
+  date: string;
+  items: ItemType[];
 }
 
 export interface PenerimaanBarangItemPayload {

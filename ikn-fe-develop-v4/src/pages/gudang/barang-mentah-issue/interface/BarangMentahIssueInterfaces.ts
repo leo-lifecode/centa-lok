@@ -34,3 +34,32 @@ export interface ItemsType {
   nilaiSatuan: number;
   masterRawMaterial: BarangMentahIssueInterfaces[];
 }
+
+export interface CreateRawMaterialIssueType {
+  documentCode: string;
+  documentNo: string;
+  keterangan: string;
+  date: string;
+  diPergunakan: string;
+  items: {
+    masterRawMaterialId: string;
+    quantity: number;
+    Satuan: string;
+    nilaiSatuan: number;
+  }[];
+}
+
+export interface UpdateRawMaterialIssueType {
+  documentCode: string;
+  documentNo: string;
+  keterangan: string;
+  date: string | Date;
+  diPergunakan: string;
+  items: {
+    id?: string;
+    masterRawMaterialId: string;
+    quantity: number;
+    Satuan: string;
+    nilaiSatuan: number;
+  }[];
+}
