@@ -316,6 +316,7 @@ export class SpbsService {
 				const dataSpb = await tx.sPB.create({
 					data: {
 						purchaseOrderId: createSpbDto.purchaseOrderId,
+						deliveryOrderId: createSpbDto.deliveryOrderId,
 						noSpb: createSpbDto.noSpb,
 						orderNumber: createSpbDto.orderNumber,
 						date: createSpbDto.date,
@@ -476,6 +477,7 @@ export class SpbsService {
 				const dataSpb = await tx.sPB.create({
 					data: {
 						purchaseOrderId: createSpbDto.purchaseOrderId,
+						deliveryOrderId: createSpbDto.deliveryOrderId,
 						noSpb: createSpbDto.noSpb,
 						orderNumber: createSpbDto.orderNumber,
 						date: createSpbDto.date,

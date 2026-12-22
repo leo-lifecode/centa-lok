@@ -19,6 +19,7 @@ import { showNotification } from '@/contexts/services/notificationService';
 import RenderInput from './structure/Components/RenderInput';
 import { useAccess } from '@/contexts/AccessContext';
 import { hasAccessButton } from '@/utils/helper';
+import { handleMessageError } from '@/utils/func/func';
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
@@ -200,7 +201,8 @@ export default function DeliveryOrderEkpsorRNPage() {
       setIdDelete(id);
       showNotification('success', 'Berhasil', 'Berhasil Hapus Data');
     } catch (e) {
-      showNotification('error', 'Gaga;', 'Gagal Hapus Data');
+      const message = handleMessageError(e);
+      showNotification('error', 'Gagal', message);
     }
   };
 

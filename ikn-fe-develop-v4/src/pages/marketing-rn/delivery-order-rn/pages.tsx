@@ -19,6 +19,7 @@ import RenderInput from './structure/Components/RenderInput';
 import { showNotification } from '@/contexts/services/notificationService';
 import { useAccess } from '@/contexts/AccessContext';
 import { hasAccessButton } from '@/utils/helper';
+import { handleMessageError } from '@/utils/func/func';
 // Extend dayjs dengan plugin
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -201,7 +202,8 @@ export default function DeliveryOrderRNPage() {
       setIdDelete(id);
       showNotification('success', 'Berhasil', 'Berhasil Delete Data');
     } catch (e) {
-      showNotification('error', 'Gagal', 'Gagal Delete Data');
+      const message = handleMessageError(e);
+      showNotification('error', 'Gagal', message);
     }
   };
 
