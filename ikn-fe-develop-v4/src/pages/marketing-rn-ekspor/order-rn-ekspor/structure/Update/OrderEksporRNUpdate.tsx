@@ -46,7 +46,7 @@ import { ButtonEditGroup } from '@/components/atoms/button/buttonTableGroups';
 import * as globalInterfaces from '@/utils/interfaces/interfacesGlobal';
 import ModalCustomer from '@/components/ModalCustomer/ModalCustomer';
 import dayjs from 'dayjs';
-import { handleDate } from '@/utils/func/func';
+import { handleDate, handleMessageError } from '@/utils/func/func';
 
 export default function OrderEksporRNUpdate() {
   const navigate = useNavigate();
@@ -232,7 +232,7 @@ export default function OrderEksporRNUpdate() {
       form.resetFields();
     } catch (e) {
       setLoading(false);
-      showNotification('error', 'Gagal', 'Gagal Ubah Data');
+      showNotification('error', 'Gagal', handleMessageError(e, 'Gagal Ubah Data'));
     }
   };
 

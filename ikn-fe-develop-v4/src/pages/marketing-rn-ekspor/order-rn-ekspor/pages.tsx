@@ -1,7 +1,7 @@
 import TableDragDrop from '@/components/atoms/table/TableDragDrop';
 import { Card, Pagination, type TableColumnsType, InputRef, TableColumnType, Upload } from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Space, Popconfirm } from 'antd';
+import { Button, Space, Popconfirm, Tooltip } from 'antd';
 import { DeleteOutlined, UploadOutlined } from '@ant-design/icons';
 
 import * as OrderEksporRNAxios from '@pages/marketing-rn-ekspor/order-rn-ekspor/service/OrderEksporRNAxios';
@@ -22,6 +22,8 @@ import * as OrderPraInterfaces from '@pages/marketing/order-pra/interface/OrderP
 import { showNotification } from '@/contexts/services/notificationService';
 import RenderInput from './structure/Components/RenderInput';
 import { useAccess } from '@/contexts/AccessContext';
+import { getOrderLockReason } from '@/utils/orderLock';
+import { handleMessageError } from '@/utils/func/func';
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
@@ -209,7 +211,7 @@ export default function OrderEksporRNPage() {
       setIdDelete(id);
       showNotification('success', 'Berhasil', 'Berhasil Hapus Data');
     } catch (e) {
-      showNotification('error', 'Gagal', 'Gagal Hapus Data');
+      showNotification('error', 'Gagal', handleMessageError(e, 'Gagal Hapus Data'));
     }
   };
 
@@ -315,29 +317,50 @@ export default function OrderEksporRNPage() {
             disabled={!hasAccessButton(acc, '/po-order-prn-ekspor', 'view')}
             onClick={() => handleDetail(record.id)}
           />
-          <ButtonEditGroup
-            disabled={!hasAccessButton(acc, '/po-order-prn-ekspor', 'edit')}
-            onClick={() => handleEdit(record.id)}
-          />
-          <Popconfirm
-            title="Apakah Anda yakin ingin menghapus data ini?"
-            okText="Ya"
-            cancelText="Batal"
-            disabled={!record?.status?.toLowerCase()?.includes('waiting')}
-            onConfirm={() => handleDelete(record.id)} // Fungsi delete
-          >
-            <Button
-              disabled={
-                !record?.status?.toLowerCase()?.includes('waiting') ||
-                !hasAccessButton(acc, '/po-order-prn-ekspor', 'delete')
-              }
-              type="primary"
-              danger
-              icon={<DeleteOutlined />}
-            >
-              Hapus
-            </Button>
-          </Popconfirm>
+          {(() => {
+            const editReason = getOrderLockReason({
+              status: record?.status,
+              hasPermission: hasAccessButton(acc, '/po-order-prn-ekspor', 'edit'),
+              action: 'diedit',
+            });
+            const deleteReason = getOrderLockReason({
+              status: record?.status,
+              hasPermission: hasAccessButton(acc, '/po-order-prn-ekspor', 'delete'),
+              action: 'dihapus',
+            });
+            return (
+              <>
+                <Tooltip title={editReason}>
+                  <span>
+                    <ButtonEditGroup
+                      disabled={!!editReason}
+                      onClick={() => handleEdit(record.id)}
+                    />
+                  </span>
+                </Tooltip>
+                <Tooltip title={deleteReason}>
+                  <span>
+                    <Popconfirm
+                      title="Apakah Anda yakin ingin menghapus data ini?"
+                      okText="Ya"
+                      cancelText="Batal"
+                      disabled={!!deleteReason}
+                      onConfirm={() => handleDelete(record.id)} // Fungsi delete
+                    >
+                      <Button
+                        disabled={!!deleteReason}
+                        type="primary"
+                        danger
+                        icon={<DeleteOutlined />}
+                      >
+                        Hapus
+                      </Button>
+                    </Popconfirm>
+                  </span>
+                </Tooltip>
+              </>
+            );
+          })()}
         </Space>
       ),
     },

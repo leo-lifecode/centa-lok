@@ -1,7 +1,7 @@
 import TableDragDrop from '@/components/atoms/table/TableDragDrop';
 import { Pagination, type TableColumnsType, InputRef, TableColumnType } from 'antd';
 import { useMemo, useRef, useState } from 'react';
-import { Space, Popconfirm } from 'antd';
+import { Space, Popconfirm, Tooltip } from 'antd';
 import { DeleteOutlined } from '@ant-design/icons';
 
 import { FilePdf, MagnifyingGlass } from '@phosphor-icons/react';
@@ -19,6 +19,8 @@ import * as OrderPraInterfaces from '@pages/marketing/order-pra/interface/OrderP
 import { showNotification } from '@/contexts/services/notificationService';
 import RenderInput from './structure/Components/RenderInput';
 import { useAccess } from '@/contexts/AccessContext';
+import { getOrderLockReason } from '@/utils/orderLock';
+import { handleMessageError } from '@/utils/func/func';
 import { useAppNavigate } from '@/hooks/React/useAppNavigate';
 import { useEffect } from '@/hooks/React/useEffect';
 import { Button, Card } from '@/components/ui';
@@ -224,7 +226,7 @@ export default function OrderPraPage() {
       setIdDelete(id);
       showNotification('success', 'Berhasil', 'Berhasil Hapus Data');
     } catch (e) {
-      showNotification('error', 'Gagal', 'Gagal Hapus Data');
+      showNotification('error', 'Gagal', handleMessageError(e, 'Gagal Hapus Data'));
     }
   };
 
@@ -311,26 +313,50 @@ export default function OrderPraPage() {
             disabled={!hasAccessButton(acc, '/po-order-pra', 'view')}
             onClick={() => handleDetail(record.id)}
           />
-          <ButtonEditGroup
-            disabled={!hasAccessButton(acc, '/po-order-pra', 'edit')}
-            onClick={() => handleEdit(record.id)}
-          />
-          <Popconfirm
-            title="Apakah Anda yakin ingin menghapus data ini?"
-            okText="Ya"
-            cancelText="Batal"
-            disabled={!hasAccessButton(acc, '/po-order-pra', 'delete')}
-            onConfirm={() => handleDelete(record.id)} // Fungsi delete
-          >
-            <Button
-              disabled={!hasAccessButton(acc, '/po-order-pra', 'delete')}
-              type="primary"
-              danger
-              icon={<DeleteOutlined />}
-            >
-              Hapus
-            </Button>
-          </Popconfirm>
+          {(() => {
+            const editReason = getOrderLockReason({
+              status: record?.status,
+              hasPermission: hasAccessButton(acc, '/po-order-pra', 'edit'),
+              action: 'diedit',
+            });
+            const deleteReason = getOrderLockReason({
+              status: record?.status,
+              hasPermission: hasAccessButton(acc, '/po-order-pra', 'delete'),
+              action: 'dihapus',
+            });
+            return (
+              <>
+                <Tooltip title={editReason}>
+                  <span>
+                    <ButtonEditGroup
+                      disabled={!!editReason}
+                      onClick={() => handleEdit(record.id)}
+                    />
+                  </span>
+                </Tooltip>
+                <Tooltip title={deleteReason}>
+                  <span>
+                    <Popconfirm
+                      title="Apakah Anda yakin ingin menghapus data ini?"
+                      okText="Ya"
+                      cancelText="Batal"
+                      disabled={!!deleteReason}
+                      onConfirm={() => handleDelete(record.id)} // Fungsi delete
+                    >
+                      <Button
+                        disabled={!!deleteReason}
+                        type="primary"
+                        danger
+                        icon={<DeleteOutlined />}
+                      >
+                        Hapus
+                      </Button>
+                    </Popconfirm>
+                  </span>
+                </Tooltip>
+              </>
+            );
+          })()}
         </Space>
       ),
     },
