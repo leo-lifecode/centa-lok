@@ -233,8 +233,12 @@ export default function InvoicePageRN({ isFinance = false }: InvoicePageRNProps)
 
   const handleDelete = async (id: string) => {
     try {
-      await del.mutateAsync(id);
-      showNotification('success', 'Berhasil', 'Berhasil Hapus Data');
+      const result: any = await del.mutateAsync(id);
+      if (result?.warning) {
+        showNotification('warning', 'Berhasil Hapus Data', result.warning);
+      } else {
+        showNotification('success', 'Berhasil', 'Berhasil Hapus Data');
+      }
     } catch (e) {
       const message = handleMessageError(e);
       showNotification('error', 'Gagal', message);

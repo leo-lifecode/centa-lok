@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Scope } from '@nestjs/common';
+import { Injectable, Scope } from '@nestjs/common';
 import { DecodeTokenType } from '@src/modules/auth/authentikasi/authentikasi.controller';
 import { PrismaService } from '@src/modules/common/prisma.service';
 import { nowWIBString } from '@src/shared/utils/glolabalFunc';
@@ -813,18 +813,10 @@ export class InvoiceService {
 			select: { typeInvoice: true },
 		});
 
-		// Invoice yang sudah dibayar (pemesanan berstatus APPROVED) tidak boleh dihapus; hapus transaksi pembayarannya dulu.
-		const activePayments = await this.prisma.cashBankTransaction.count({
-			where: { invoiceId: id, deletedAt: null },
-		});
-		if (activePayments > 0) {
-			throw new BadRequestException(
-				'Invoice sudah dibayar (pemesanan berstatus APPROVED). Hapus transaksi pembayaran di Keuangan > Uang Masuk Bank terlebih dahulu.',
-			);
-		}
+		const warning = await this.paymentWarning(id);
 
 		if (invoice?.typeInvoice === 'RN') {
-			return this.prisma.invoice.update({
+			const deleted = await this.prisma.invoice.update({
 				where: {
 					id,
 				},
@@ -834,11 +826,12 @@ export class InvoiceService {
 					spbId: null,
 				},
 			});
+			return { ...deleted, warning };
 		}
 
 		const uuid = crypto.randomUUID();
 
-		return this.prisma.invoice.update({
+		const deleted = await this.prisma.invoice.update({
 			where: {
 				id,
 			},
@@ -847,6 +840,16 @@ export class InvoiceService {
 				invoiceNumber: uuid,
 			},
 		});
+		return { ...deleted, warning };
+	}
+
+	// Peringatan (bukan penolakan) bila invoice yang dihapus sudah memiliki transaksi pembayaran aktif.
+	private async paymentWarning(invoiceId: string, column: 'invoiceId' | 'invoiceEksporId' = 'invoiceId') {
+		const activePayments = await this.prisma.cashBankTransaction.count({
+			where: { [column]: invoiceId, deletedAt: null },
+		});
+		if (activePayments === 0) return undefined;
+		return 'Invoice ini sudah dibayar (pemesanan berstatus APPROVED). Transaksi pembayaran di Keuangan > Uang Masuk Bank masih ada; hapus transaksi tersebut agar pemesanan kembali ke DELIVERY.';
 	}
 
 	async drop(id: string) {
@@ -961,14 +964,53 @@ export class InvoiceService {
 					});
 				}
 
+				// Invoice RA dihapus permanen; transaksi pembayaran (bila ada) dilepas dari invoice agar tidak melanggar relasi.
+				const paidTransactions = await tx.cashBankTransaction.updateMany({
+					where: { invoiceId: id, deletedAt: null },
+					data: { invoiceId: null },
+				});
+
 				await tx.invoice.delete({
 					where: {
 						id,
 					},
 				});
 
+				// Karena pembayaran sudah dilepas dari invoice, pemesanan APPROVED dikembalikan di sini
+				// (DELIVERY bila masih ada pengiriman aktif, selain itu WAITING) bila tidak ada pembayaran aktif lain.
+				if (paidTransactions.count > 0) {
+					for (const purchaseOrderId of purchaseOrderIds) {
+						const po = await tx.purchaseOrder.findUnique({
+							where: { id: purchaseOrderId },
+							select: { status: true },
+						});
+						if (!po || po.status !== 'APPROVED') continue;
+
+						const otherPayments = await tx.cashBankTransaction.count({
+							where: {
+								deletedAt: null,
+								invoice: { InvoiceDetail: { some: { SPB: { purchaseOrderId } } } },
+							},
+						});
+						if (otherPayments > 0) continue;
+
+						const activeDeliveries = await tx.deliveryOrder.count({
+							where: { purchaseOrderId, deletedAt: null },
+						});
+						await tx.purchaseOrder.update({
+							where: { id: purchaseOrderId },
+							data:
+								activeDeliveries > 0 ? { status: 'DELIVERY' } : { status: 'WAITING', selectionStatus: 'NOT_SELECTED' },
+						});
+					}
+				}
+
 				return {
 					message: 'Invoice RA berhasil di-drop',
+					warning:
+						paidTransactions.count > 0
+							? 'Invoice ini sudah dibayar. Transaksi pembayaran di Keuangan > Uang Masuk Bank masih ada dan tidak lagi tertaut ke invoice; pemesanan dikembalikan dari APPROVED. Hapus transaksi pembayaran tersebut bila tidak diperlukan.'
+							: undefined,
 				};
 			},
 			{

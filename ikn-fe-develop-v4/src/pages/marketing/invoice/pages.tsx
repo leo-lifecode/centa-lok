@@ -185,8 +185,12 @@ export default function InvoicePage() {
 
   const handleDrop = async (id: string) => {
     try {
-      await drop.mutateAsync(id);
-      showNotification('success', 'Berhasil', 'Invoice berhasil dihapus');
+      const result: any = await drop.mutateAsync(id);
+      if (result?.warning) {
+        showNotification('warning', 'Invoice berhasil dihapus', result.warning);
+      } else {
+        showNotification('success', 'Berhasil', 'Invoice berhasil dihapus');
+      }
     } catch (e) {
       const message = handleMessageError(e);
       showNotification('error', 'Gagal', message);

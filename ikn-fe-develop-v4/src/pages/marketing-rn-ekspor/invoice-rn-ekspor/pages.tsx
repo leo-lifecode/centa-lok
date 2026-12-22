@@ -205,9 +205,13 @@ export default function InvoicePageEksporRN({ isFinance = false }: InvoicePagePr
 
   const handleDelete = async (id: string) => {
     try {
-      await InvoiceEksporRNAxios.delInvoice(id);
+      const result: any = await InvoiceEksporRNAxios.delInvoice(id);
       setIdDelete(id);
-      showNotification('success', 'Berhasil', 'Berhasil Hapus Data');
+      if (result?.warning) {
+        showNotification('warning', 'Berhasil Hapus Data', result.warning);
+      } else {
+        showNotification('success', 'Berhasil', 'Berhasil Hapus Data');
+      }
     } catch (e) {
       const message = handleMessageError(e);
       showNotification('error', 'Gagal', message);
