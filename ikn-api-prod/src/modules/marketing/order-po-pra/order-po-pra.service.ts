@@ -353,10 +353,43 @@ export class OrderPoPraService {
 		});
 	}
 
+	/**
+	 * Pemesanan hanya boleh diubah/dihapus saat masih WAITING dan belum punya pengiriman aktif.
+	 * Dilempar sebagai BadRequest dengan pesan yang jelas (bukan error foreign key Prisma).
+	 */
+	private async assertOrderEditable(
+		tx: Prisma.TransactionClient,
+		id: string,
+		action: 'diubah' | 'dihapus',
+	) {
+		const order = await tx.purchaseOrder.findUniqueOrThrow({
+			where: { id },
+			select: { status: true, orderNumber: true },
+		});
+		const activeDelivery = await tx.deliveryOrder.count({
+			where: { purchaseOrderId: id, deletedAt: null },
+		});
+
+		if (order.status === 'APPROVED') {
+			throw new BadRequestException(
+				`Pemesanan tidak dapat ${action} karena sudah selesai (approved). Hapus/batalkan proses setelahnya terlebih dahulu.`,
+			);
+		}
+		if (order.status === 'DELIVERY' || activeDelivery > 0) {
+			throw new BadRequestException(
+				`Pemesanan tidak dapat ${action} karena sudah masuk proses pengiriman (delivery order). Hapus pengiriman terlebih dahulu.`,
+			);
+		}
+		if (order.status !== 'WAITING') {
+			throw new BadRequestException(`Pemesanan tidak dapat ${action} karena statusnya ${order.status}.`);
+		}
+	}
+
 	async update(id: string, updateOrderPoPraDto: UpdateOrderPoPraDto, decoded: DecodeTokenType) {
 		return this.prisma.$transaction(
 			async (tx) => {
-				// 1. Pastikan PO ada
+				// 1. Pastikan PO ada dan masih boleh diubah
+				await this.assertOrderEditable(tx, id, 'diubah');
 				const currentOrder = await tx.purchaseOrder.findUniqueOrThrow({
 					where: { id: id },
 				});
@@ -379,6 +412,15 @@ export class OrderPoPraService {
 						: null;
 
 				// 2. Hapus items dan additionalCharges lama
+				// Pengiriman yang sudah dihapus (soft delete) masih menyimpan rincian yang mengacu ke item lama.
+				const staleDeliveryDetail = await tx.deliveryOrderDetail.count({
+					where: { PurchaseOrderItem: { purchaseOrderId: id } },
+				});
+				if (staleDeliveryDetail > 0) {
+					throw new BadRequestException(
+						'Item pemesanan tidak dapat diubah karena pemesanan ini pernah memiliki pengiriman (riwayat pengiriman masih tercatat).',
+					);
+				}
 				await tx.purchaseOrderItem.deleteMany({
 					where: { purchaseOrderId: id },
 				});
@@ -497,6 +539,7 @@ export class OrderPoPraService {
 	async remove(id: string) {
 		const uuid = crypto.randomUUID();
 		return this.prisma.$transaction(async (tx) => {
+			await this.assertOrderEditable(tx, id, 'dihapus');
 			await tx.purchaseOrder.update({
 				where: {
 					id,

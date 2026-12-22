@@ -1,4 +1,4 @@
-import { Injectable, Scope } from '@nestjs/common';
+import { BadRequestException, Injectable, Scope } from '@nestjs/common';
 import { DecodeTokenType } from '@src/modules/auth/authentikasi/authentikasi.controller';
 import { PrismaService } from '@src/modules/common/prisma.service';
 import { nowWIBString } from '@src/shared/utils/glolabalFunc';
@@ -660,13 +660,39 @@ export class OrderDeleveryPraService {
 	}
 
 	async remove(id: string) {
-		return this.prisma.deliveryOrder.update({
-			where: {
-				id,
-			},
-			data: {
-				deletedAt: nowWIBString(),
-			},
+		return this.prisma.$transaction(async (tx) => {
+			const delivery = await tx.deliveryOrder.findUniqueOrThrow({
+				where: { id },
+				select: { purchaseOrderId: true },
+			});
+
+			// Pengiriman yang sudah dibuatkan SPB tidak boleh dihapus; SPB (dan invoice-nya) harus dihapus dulu.
+			const activeSpb = await tx.sPB.count({
+				where: { deliveryOrderId: id, deletedAt: null },
+			});
+			if (activeSpb > 0) {
+				throw new BadRequestException(
+					'Pengiriman tidak dapat dihapus karena sudah dibuatkan SPB. Hapus SPB terlebih dahulu.',
+				);
+			}
+
+			const result = await tx.deliveryOrder.update({
+				where: { id },
+				data: { deletedAt: nowWIBString() },
+			});
+
+			// Jika tidak ada lagi pengiriman aktif, pemesanan kembali ke WAITING (hanya bila masih DELIVERY).
+			const remaining = await tx.deliveryOrder.count({
+				where: { purchaseOrderId: delivery.purchaseOrderId, deletedAt: null },
+			});
+			if (remaining === 0) {
+				await tx.purchaseOrder.updateMany({
+					where: { id: delivery.purchaseOrderId, status: 'DELIVERY' },
+					data: { status: 'WAITING', selectionStatus: 'NOT_SELECTED' },
+				});
+			}
+
+			return result;
 		});
 	}
 
