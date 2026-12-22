@@ -4,12 +4,10 @@
  */
 export const getOrderLockReason = ({
   status,
-  closed = false,
   hasPermission = true,
   action,
 }: {
   status?: string | null;
-  closed?: boolean;
   hasPermission?: boolean;
   action: 'diedit' | 'dihapus';
 }): string | undefined => {
@@ -22,9 +20,6 @@ export const getOrderLockReason = ({
   }
   if (s && !s.includes('waiting')) {
     return `Tidak bisa ${action} karena status pemesanan sudah ${status}`;
-  }
-  if (closed) {
-    return `Tidak bisa ${action} karena periode sudah ditutup (closing)`;
   }
   if (!hasPermission) {
     return `Anda tidak memiliki izin untuk ${action === 'diedit' ? 'mengedit' : 'menghapus'} data ini`;

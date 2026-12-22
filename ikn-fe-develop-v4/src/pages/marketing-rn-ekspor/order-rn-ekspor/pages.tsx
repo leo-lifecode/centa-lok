@@ -22,7 +22,6 @@ import * as OrderPraInterfaces from '@pages/marketing/order-pra/interface/OrderP
 import { showNotification } from '@/contexts/services/notificationService';
 import RenderInput from './structure/Components/RenderInput';
 import { useAccess } from '@/contexts/AccessContext';
-import { useClosingPeriode } from '@/hooks/useClosingPeriode';
 import { getOrderLockReason } from '@/utils/orderLock';
 import { handleMessageError } from '@/utils/func/func';
 dayjs.extend(utc);
@@ -32,7 +31,6 @@ type DataIndex = keyof OrderPraInterfaces.PurchaseOrderData;
 
 export default function OrderEksporRNPage() {
   const navigate = useNavigate();
-  const { isDateClosed } = useClosingPeriode();
   const { access } = useAccess();
   const [searchText, setSearchText] = useState('');
   const [idDelete, setIdDelete] = useState('');
@@ -320,16 +318,13 @@ export default function OrderEksporRNPage() {
             onClick={() => handleDetail(record.id)}
           />
           {(() => {
-            const closed = isDateClosed(record?.date);
             const editReason = getOrderLockReason({
               status: record?.status,
-              closed,
               hasPermission: hasAccessButton(acc, '/po-order-prn-ekspor', 'edit'),
               action: 'diedit',
             });
             const deleteReason = getOrderLockReason({
               status: record?.status,
-              closed,
               hasPermission: hasAccessButton(acc, '/po-order-prn-ekspor', 'delete'),
               action: 'dihapus',
             });

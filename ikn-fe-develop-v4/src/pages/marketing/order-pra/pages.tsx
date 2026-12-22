@@ -314,16 +314,13 @@ export default function OrderPraPage() {
             onClick={() => handleDetail(record.id)}
           />
           {(() => {
-            const closed = false;
             const editReason = getOrderLockReason({
               status: record?.status,
-              closed,
               hasPermission: hasAccessButton(acc, '/po-order-pra', 'edit'),
               action: 'diedit',
             });
             const deleteReason = getOrderLockReason({
               status: record?.status,
-              closed,
               hasPermission: hasAccessButton(acc, '/po-order-pra', 'delete'),
               action: 'dihapus',
             });
