@@ -363,14 +363,18 @@ export default function InvoicePageRN({ isFinance = false }: InvoicePageRNProps)
       width: 200,
       fixed: 'right',
       align: 'center',
-      render: (id: string) => (
+      render: (id: string, record: any) => (
         <Space>
           <ButtonDetailGroup
             disabled={!hasAccessButton(acc, '/invoice-rn', 'view')}
             onClick={() => handleDetail(id)}
           />
           <Popconfirm
-            title="Apakah Anda yakin ingin menghapus data ini?"
+            title={
+              record?.status === 'LUNAS' || Number(record?.downPayment) > 0
+                ? 'Invoice ini sudah dibayar di Uang Masuk Bank, tetap lanjutkan hapus?'
+                : 'Apakah Anda yakin ingin menghapus data ini?'
+            }
             okText="Ya"
             cancelText="Batal"
             disabled={isFinance || !hasAccessButton(acc, '/invoice-rn', 'delete')}
