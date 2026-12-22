@@ -314,7 +314,7 @@ export class InvoiceEksporService {
 	async remove(id: string) {
 		const invoice = await this.prisma.invoiceEkspor.findUnique({
 			where: { id },
-			select: { id: true, deletedAt: true },
+			select: { id: true, deletedAt: true, purchaseOrder: true },
 		});
 		if (!invoice || invoice.deletedAt) {
 			throw new NotFoundException('Invoice RN Ekspor tidak ditemukan');
@@ -326,7 +326,7 @@ export class InvoiceEksporService {
 		});
 		const warning =
 			activePayments > 0
-				? 'Invoice ini sudah dibayar (pemesanan berstatus APPROVED). Transaksi pembayaran di Keuangan > Uang Masuk Bank (Dollar) masih ada; hapus transaksi tersebut agar pemesanan kembali ke DELIVERY.'
+				? 'Invoice ini sudah dibayar di Uang Masuk Bank, tetap lanjutkan hapus.'
 				: undefined;
 
 		// Soft delete; nomor invoice diganti UUID karena kolomnya unik. spbId tetap (SPB hanya boleh dihapus setelah invoice ini dihapus).
@@ -334,6 +334,32 @@ export class InvoiceEksporService {
 			where: { id },
 			data: { deletedAt: nowWIBString(), invoiceNumber: randomUUID() },
 		});
+
+		// Pembayaran sudah ada: pemesanan APPROVED dikembalikan ke DELIVERY (ada pengiriman aktif) atau WAITING,
+		// selama tidak ada pembayaran aktif lain untuk pesanan yang sama.
+		if (warning && invoice.purchaseOrder) {
+			const po = await this.prisma.purchaseOrder.findFirst({
+				where: { orderNumber: invoice.purchaseOrder },
+				select: { id: true, status: true },
+			});
+			if (po && po.status === 'APPROVED') {
+				const otherPayments = await this.prisma.cashBankTransaction.count({
+					where: {
+						deletedAt: null,
+						invoiceEkspor: { id: { not: id }, purchaseOrder: invoice.purchaseOrder },
+					},
+				});
+				if (otherPayments === 0) {
+					const activeDeliveries = await this.prisma.deliveryOrder.count({
+						where: { purchaseOrderId: po.id, deletedAt: null },
+					});
+					await this.prisma.purchaseOrder.update({
+						where: { id: po.id },
+						data: activeDeliveries > 0 ? { status: 'DELIVERY' } : { status: 'WAITING', selectionStatus: 'NOT_SELECTED' },
+					});
+				}
+			}
+		}
 		return { ...deleted, warning };
 	}
 }

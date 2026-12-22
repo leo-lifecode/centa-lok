@@ -7,6 +7,8 @@ import { CreateInvoiceDto } from './dto/create-invoice.dto';
 import { GetInvoiceDto } from './dto/get-invoice.dto';
 import { UpdateInvoiceDto } from './dto/update-invoice.dto';
 
+const WARNING_INVOICE_DIBAYAR = 'Invoice ini sudah dibayar di Uang Masuk Bank, tetap lanjutkan hapus.';
+
 @Injectable({ scope: Scope.REQUEST })
 export class InvoiceService {
 	constructor(private readonly prisma: PrismaService) {}
@@ -810,10 +812,17 @@ export class InvoiceService {
 	async remove(id: string) {
 		const invoice = await this.prisma.invoice.findUnique({
 			where: { id },
-			select: { typeInvoice: true },
+			select: {
+				typeInvoice: true,
+				spb: { select: { purchaseOrderId: true } },
+				InvoiceDetail: { select: { SPB: { select: { purchaseOrderId: true } } } },
+			},
 		});
 
 		const warning = await this.paymentWarning(id);
+		const purchaseOrderIds = new Set<string>();
+		if (invoice?.spb?.purchaseOrderId) purchaseOrderIds.add(invoice.spb.purchaseOrderId);
+		invoice?.InvoiceDetail.forEach((d) => d.SPB?.purchaseOrderId && purchaseOrderIds.add(d.SPB.purchaseOrderId));
 
 		if (invoice?.typeInvoice === 'RN') {
 			const deleted = await this.prisma.invoice.update({
@@ -826,6 +835,7 @@ export class InvoiceService {
 					spbId: null,
 				},
 			});
+			if (warning) await this.releasePurchaseOrders([...purchaseOrderIds], id);
 			return { ...deleted, warning };
 		}
 
@@ -840,6 +850,7 @@ export class InvoiceService {
 				invoiceNumber: uuid,
 			},
 		});
+		if (warning) await this.releasePurchaseOrders([...purchaseOrderIds], id);
 		return { ...deleted, warning };
 	}
 
@@ -849,7 +860,38 @@ export class InvoiceService {
 			where: { [column]: invoiceId, deletedAt: null },
 		});
 		if (activePayments === 0) return undefined;
-		return 'Invoice ini sudah dibayar (pemesanan berstatus APPROVED). Transaksi pembayaran di Keuangan > Uang Masuk Bank masih ada; hapus transaksi tersebut agar pemesanan kembali ke DELIVERY.';
+		return WARNING_INVOICE_DIBAYAR;
+	}
+
+	// Invoice yang sudah dibayar dihapus: pemesanan APPROVED dikembalikan ke DELIVERY (ada pengiriman aktif)
+	// atau WAITING, selama tidak ada pembayaran aktif lain pada invoice lain untuk pesanan yang sama.
+	private async releasePurchaseOrders(purchaseOrderIds: string[], deletedInvoiceId: string) {
+		for (const purchaseOrderId of purchaseOrderIds) {
+			const po = await this.prisma.purchaseOrder.findUnique({
+				where: { id: purchaseOrderId },
+				select: { status: true },
+			});
+			if (!po || po.status !== 'APPROVED') continue;
+
+			const otherPayments = await this.prisma.cashBankTransaction.count({
+				where: {
+					deletedAt: null,
+					invoice: {
+						id: { not: deletedInvoiceId },
+						OR: [{ spb: { purchaseOrderId } }, { InvoiceDetail: { some: { SPB: { purchaseOrderId } } } }],
+					},
+				},
+			});
+			if (otherPayments > 0) continue;
+
+			const activeDeliveries = await this.prisma.deliveryOrder.count({
+				where: { purchaseOrderId, deletedAt: null },
+			});
+			await this.prisma.purchaseOrder.update({
+				where: { id: purchaseOrderId },
+				data: activeDeliveries > 0 ? { status: 'DELIVERY' } : { status: 'WAITING', selectionStatus: 'NOT_SELECTED' },
+			});
+		}
 	}
 
 	async drop(id: string) {
@@ -1009,7 +1051,7 @@ export class InvoiceService {
 					message: 'Invoice RA berhasil di-drop',
 					warning:
 						paidTransactions.count > 0
-							? 'Invoice ini sudah dibayar. Transaksi pembayaran di Keuangan > Uang Masuk Bank masih ada dan tidak lagi tertaut ke invoice; pemesanan dikembalikan dari APPROVED. Hapus transaksi pembayaran tersebut bila tidak diperlukan.'
+							? WARNING_INVOICE_DIBAYAR
 							: undefined,
 				};
 			},
