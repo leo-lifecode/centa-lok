@@ -197,7 +197,7 @@ export default function OrderPraUpdate() {
       }
     } catch (e) {
       setLoading(false);
-      showNotification('error', 'Gagal', 'Gagal Ubah Data');
+      showNotification('error', 'Gagal', handleMessageError(e, 'Gagal Ubah Data'));
     }
   };
 

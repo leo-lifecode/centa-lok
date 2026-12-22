@@ -1,7 +1,7 @@
 import TableDragDrop from '@/components/atoms/table/TableDragDrop';
 import { Pagination, type TableColumnsType, InputRef, TableColumnType } from 'antd';
 import { useRef } from 'react';
-import { Space, Popconfirm } from 'antd';
+import { Space, Popconfirm, Tooltip } from 'antd';
 import { DeleteOutlined } from '@ant-design/icons';
 
 import { FilePdf, MagnifyingGlass } from '@phosphor-icons/react';
@@ -26,6 +26,7 @@ import { useClosingPeriode } from '@/hooks/useClosingPeriode';
 import AlertCustome from '@/components/atoms/AlertCustome/AlertCustome';
 import { handleMessageError } from '@/utils/func/func';
 import { useAccess } from '@/contexts/AccessContext';
+import { getOrderLockReason } from '@/utils/orderLock';
 // Extend dayjs dengan plugin
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -299,36 +300,53 @@ export default function OrderRNPage() {
             disabled={!hasAccessButton(acc, '/po-order-prn', 'view')}
             onClick={() => handleDetail(record.id)}
           />
-          <ButtonEditGroup
-            disabled={
-              !record?.status?.toLowerCase()?.includes('waiting') ||
-              isDateClosed(record?.date) ||
-              !hasAccessButton(acc, '/po-order-prn', 'edit')
-            }
-            onClick={() => handleEdit(record.id)}
-          />
-          <Popconfirm
-            title="Apakah Anda yakin ingin menghapus data ini?"
-            okText="Ya"
-            cancelText="Batal"
-            disabled={
-              !record?.status?.toLowerCase()?.includes('waiting') || isDateClosed(record?.date)
-            }
-            onConfirm={() => handleDelete(record.id)} // Fungsi delete
-          >
-            <Button
-              disabled={
-                !record?.status?.toLowerCase()?.includes('waiting') ||
-                isDateClosed(record?.date) ||
-                !hasAccessButton(acc, '/po-order-prn', 'delete')
-              }
-              type="primary"
-              danger
-              icon={<DeleteOutlined />}
-            >
-              Hapus
-            </Button>
-          </Popconfirm>
+          {(() => {
+            const closed = isDateClosed(record?.date);
+            const editReason = getOrderLockReason({
+              status: record?.status,
+              closed,
+              hasPermission: hasAccessButton(acc, '/po-order-prn', 'edit'),
+              action: 'diedit',
+            });
+            const deleteReason = getOrderLockReason({
+              status: record?.status,
+              closed,
+              hasPermission: hasAccessButton(acc, '/po-order-prn', 'delete'),
+              action: 'dihapus',
+            });
+            return (
+              <>
+                <Tooltip title={editReason}>
+                  <span>
+                    <ButtonEditGroup
+                      disabled={!!editReason}
+                      onClick={() => handleEdit(record.id)}
+                    />
+                  </span>
+                </Tooltip>
+                <Tooltip title={deleteReason}>
+                  <span>
+                    <Popconfirm
+                      title="Apakah Anda yakin ingin menghapus data ini?"
+                      okText="Ya"
+                      cancelText="Batal"
+                      disabled={!!deleteReason}
+                      onConfirm={() => handleDelete(record.id)} // Fungsi delete
+                    >
+                      <Button
+                        disabled={!!deleteReason}
+                        type="primary"
+                        danger
+                        icon={<DeleteOutlined />}
+                      >
+                        Hapus
+                      </Button>
+                    </Popconfirm>
+                  </span>
+                </Tooltip>
+              </>
+            );
+          })()}
         </Space>
       ),
     },
