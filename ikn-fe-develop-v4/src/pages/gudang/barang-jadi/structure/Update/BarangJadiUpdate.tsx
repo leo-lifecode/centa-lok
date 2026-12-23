@@ -234,7 +234,7 @@ export default function BarangJadiUpdate() {
     const invalidItem = items.some(
       (item) =>
         !item.finishedGoodId ||
-        !Number.isInteger(item.quantity) ||
+        !Number.isFinite(item.quantity) ||
         item.quantity <= 0 ||
         !Number.isFinite(item.nilaiSatuan) ||
         item.nilaiSatuan < 0 ||
