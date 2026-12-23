@@ -814,15 +814,24 @@ export class InvoiceService {
 		});
 
 		if (invoice?.typeInvoice === 'RN') {
-			return this.prisma.invoice.update({
-				where: {
-					id,
-				},
-				data: {
-					deletedAt: nowWIBString(),
-					invoiceNumber: crypto.randomUUID(),
-					spbId: null,
-				},
+			const deletedAt = nowWIBString();
+			return this.prisma.$transaction(async (tx) => {
+				// Rincian invoice ikut di-soft delete agar SPB tidak dianggap masih memiliki invoice
+				await tx.invoiceDetail.updateMany({
+					where: { invoiceId: id, deletedAt: null },
+					data: { deletedAt },
+				});
+
+				return tx.invoice.update({
+					where: {
+						id,
+					},
+					data: {
+						deletedAt,
+						invoiceNumber: crypto.randomUUID(),
+						spbId: null,
+					},
+				});
 			});
 		}
 
