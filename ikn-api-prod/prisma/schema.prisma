@@ -1170,6 +1170,8 @@ model RawMaterialIssue {
   createdAt     DateTime                @default(now())
   updatedAt     DateTime                @updatedAt
   deletedAt     DateTime?
+  status        String                  @default("DRAFT") @db.VarChar(20)
+  unitId        String?
   journalEntry  JournalEntry[]
   items         RawMaterialIssuetItem[]
 }
