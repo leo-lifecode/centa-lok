@@ -301,11 +301,13 @@ export default function OrderRNPage() {
           {(() => {
             const editReason = getOrderLockReason({
               status: record?.status,
+              hasDelivery: (record?._count?.DeliveryOrder ?? 0) > 0,
               hasPermission: hasAccessButton(acc, '/po-order-prn', 'edit'),
               action: 'diedit',
             });
             const deleteReason = getOrderLockReason({
               status: record?.status,
+              hasDelivery: (record?._count?.DeliveryOrder ?? 0) > 0,
               hasPermission: hasAccessButton(acc, '/po-order-prn', 'delete'),
               action: 'dihapus',
             });
