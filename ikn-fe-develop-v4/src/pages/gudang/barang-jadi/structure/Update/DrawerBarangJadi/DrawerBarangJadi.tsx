@@ -189,8 +189,10 @@ export default function DrawerBarangJadi({
                   style={{ width: '100%' }}
                   prefix={<Stack size={16} />}
                   placeholder="Jumlah Barang"
-                  formatter={helperGlobal.formatter}
-                  parser={helperGlobal.parser}
+                  decimalSeparator=","
+                  step={0.1}
+                  min={0}
+                  stringMode={false}
                 />
               </Form.Item>
 
