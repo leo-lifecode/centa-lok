@@ -363,23 +363,31 @@ export default function OrderPraUpdate() {
       align: 'center',
       render: (_: any, record: OrderPraInterfaces.ProductType) => (
         <Space>
-          <ButtonEditGroup disabled={IsStatus} onClick={() => handleEdit(record.productId)} />
-          <Popconfirm
-            title="Apakah Anda yakin ingin menghapus data ini?"
-            okText="Ya"
-            cancelText="Batal"
-            disabled={IsStatus}
-            onConfirm={() => handleDelete(record.productId)}
-          >
-            <Button
-              disabled={form.getFieldValue('status') !== 'WAITING'}
-              type="primary"
-              danger
-              icon={<DeleteOutlined />}
-            >
-              Hapus
-            </Button>
-          </Popconfirm>
+          <Tooltip title={IsStatus ? itemLockReason : undefined}>
+            <span>
+              <ButtonEditGroup disabled={IsStatus} onClick={() => handleEdit(record.productId)} />
+            </span>
+          </Tooltip>
+          <Tooltip title={IsStatus ? itemLockReason : undefined}>
+            <span>
+              <Popconfirm
+                title="Apakah Anda yakin ingin menghapus data ini?"
+                okText="Ya"
+                cancelText="Batal"
+                disabled={IsStatus}
+                onConfirm={() => handleDelete(record.productId)}
+              >
+                <Button
+                  disabled={form.getFieldValue('status') !== 'WAITING'}
+                  type="primary"
+                  danger
+                  icon={<DeleteOutlined />}
+                >
+                  Hapus
+                </Button>
+              </Popconfirm>
+            </span>
+          </Tooltip>
         </Space>
       ),
     },
@@ -438,6 +446,12 @@ export default function OrderPraUpdate() {
     });
     setOpen(false);
   };
+
+  // Alasan tombol Edit/Hapus item dinonaktifkan (untuk tooltip)
+  const itemLockReason =
+    form.getFieldValue('status') === 'APPROVED'
+      ? 'Item tidak bisa diubah/dihapus karena pemesanan ini sudah masuk ke Uang Masuk Bank dan invoice sudah lunas (approved)'
+      : 'Item tidak bisa diubah/dihapus karena pemesanan ini sudah diproses (status bukan WAITING)';
 
   const IsStatus = useMemo(
     () => form.getFieldValue('status') !== 'WAITING',
