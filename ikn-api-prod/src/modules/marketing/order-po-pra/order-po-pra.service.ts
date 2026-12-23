@@ -320,6 +320,8 @@ export class OrderPoPraService {
 					items: true,
 					additionalCharges: true,
 					PurchaseOrderTax: true,
+					// Jumlah pengiriman aktif: dipakai FE untuk mengunci tombol Edit/Hapus
+					_count: { select: { DeliveryOrder: { where: { deletedAt: null } } } },
 				},
 				skip,
 				take,
@@ -354,7 +356,8 @@ export class OrderPoPraService {
 	}
 
 	/**
-	 * Pemesanan hanya boleh diubah/dihapus saat masih WAITING dan belum punya pengiriman aktif.
+	 * Pemesanan hanya boleh diubah/dihapus bila belum punya pengiriman aktif.
+	 * Pengecekan berdasarkan data pengiriman, bukan status pemesanan.
 	 * Dilempar sebagai BadRequest dengan pesan yang jelas (bukan error foreign key Prisma).
 	 */
 	private async assertOrderEditable(
@@ -370,18 +373,15 @@ export class OrderPoPraService {
 			where: { purchaseOrderId: id, deletedAt: null },
 		});
 
-		if (order.status === 'APPROVED') {
-			throw new BadRequestException(
-				`Pemesanan tidak dapat ${action} karena sudah selesai (approved). Hapus/batalkan proses setelahnya terlebih dahulu.`,
-			);
-		}
-		if (order.status === 'DELIVERY' || activeDelivery > 0) {
+		if (activeDelivery > 0) {
+			if (order.status === 'APPROVED') {
+				throw new BadRequestException(
+					`Pemesanan tidak dapat ${action} karena sudah selesai (approved). Hapus pengiriman terlebih dahulu.`,
+				);
+			}
 			throw new BadRequestException(
 				`Pemesanan tidak dapat ${action} karena sudah masuk proses pengiriman (delivery order). Hapus pengiriman terlebih dahulu.`,
 			);
-		}
-		if (order.status !== 'WAITING') {
-			throw new BadRequestException(`Pemesanan tidak dapat ${action} karena statusnya ${order.status}.`);
 		}
 	}
 

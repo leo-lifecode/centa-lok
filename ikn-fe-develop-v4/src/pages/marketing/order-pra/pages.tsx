@@ -316,11 +316,13 @@ export default function OrderPraPage() {
           {(() => {
             const editReason = getOrderLockReason({
               status: record?.status,
+              hasDelivery: (record?._count?.DeliveryOrder ?? 0) > 0,
               hasPermission: hasAccessButton(acc, '/po-order-pra', 'edit'),
               action: 'diedit',
             });
             const deleteReason = getOrderLockReason({
               status: record?.status,
+              hasDelivery: (record?._count?.DeliveryOrder ?? 0) > 0,
               hasPermission: hasAccessButton(acc, '/po-order-pra', 'delete'),
               action: 'dihapus',
             });
