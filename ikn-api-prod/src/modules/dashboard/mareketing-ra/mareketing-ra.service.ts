@@ -744,63 +744,74 @@ export class MareketingRaService {
 	async getPlanVsActual(query: GetSalesPlanDto) {
 		const { year, typePo, unitId } = query;
 
-		const whereCondition: any = {};
+		// Aturan hitung disamakan dengan kartu "Sales Plan vs Actual" di getSummary():
+		// - Plan   : jumlah value_rkap per periode_month (MM/YYYY).
+		// - Actual : RA = subtotalAmount pesanan; RN/RN_EKSPOR = jumlah beratproduct item pesanan.
+		// - Pesanan semua status ikut dihitung (tidak difilter DELIVERY/APPROVED).
+		const planWhere: any = { typeSalesPlan: typePo, deletedAt: null };
+		const poWhere: any = { typePo, deletedAt: null };
 
 		if (unitId) {
-			whereCondition.unitId = unitId;
+			planWhere.unitId = unitId;
+			poWhere.unitId = unitId;
 		}
 
 		if (year) {
-			whereCondition.date = {
+			planWhere.periode_month = { endsWith: `/${year}` };
+			poWhere.date = {
 				gte: new Date(`${year}-01-01T00:00:00.000Z`),
 				lte: new Date(`${year}-12-31T23:59:59.999Z`),
 			};
 		}
+
 		// 1️⃣ Ambil semua data SalesPlan
-		const salesPlans = await this.prisma.salesPlan.findMany({
-			where: { ...whereCondition, typeSalesPlan: typePo },
-		});
+		const salesPlans = await this.prisma.salesPlan.findMany({ where: planWhere });
 
 		// 2️⃣ Ambil semua PurchaseOrder (actual)
 		const purchaseOrders = await this.prisma.purchaseOrder.findMany({
-			where: { ...whereCondition, OR: [{ status: 'DELIVERY' }, { status: 'APPROVED' }], typePo },
+			where: poWhere,
 			include: {
-				items: true,
+				items: { where: { deletedAt: null } },
 			},
 		});
 
-		// 3️⃣ Mapping data plan per tahun dan bulan
+		// 3️⃣ Mapping data plan per tahun dan bulan (berdasarkan periode_month "MM/YYYY")
 		const planMap: Record<string, Record<string, number>> = {};
 		for (const plan of salesPlans) {
-			const [year, month] = dayjs(plan.date).format('YYYY-MM').split('-');
-			if (!planMap[year]) planMap[year] = {};
-			if (!planMap[year][month]) planMap[year][month] = 0;
-			planMap[year][month] += Number(plan.value_rkap);
+			const [month, planYear] = String(plan.periode_month).split('/');
+			if (!month || !planYear) continue;
+			const monthKey = month.padStart(2, '0');
+			if (!planMap[planYear]) planMap[planYear] = {};
+			if (!planMap[planYear][monthKey]) planMap[planYear][monthKey] = 0;
+			planMap[planYear][monthKey] += Number(plan.value_rkap);
 		}
 
 		// 4️⃣ Mapping data actual per tahun dan bulan
 		const actualMap: Record<string, Record<string, number>> = {};
 		for (const po of purchaseOrders) {
-			const year = po.date.getFullYear().toString();
+			const poYear = po.date.getFullYear().toString();
 			const month = (po.date.getMonth() + 1).toString().padStart(2, '0');
-			const weightTotal = po.items.reduce((acc, value) => acc + value.total, 0);
-			if (!actualMap[year]) actualMap[year] = {};
-			if (!actualMap[year][month]) actualMap[year][month] = 0;
-			actualMap[year][month] += Number(weightTotal);
+			const value =
+				typePo === 'RA'
+					? Number(po.subtotalAmount ?? 0)
+					: po.items.reduce((acc, item) => acc + Number(item.beratproduct ?? 0), 0);
+			if (!actualMap[poYear]) actualMap[poYear] = {};
+			if (!actualMap[poYear][month]) actualMap[poYear][month] = 0;
+			actualMap[poYear][month] += value;
 		}
 		// 5️⃣ Format data akhir
 		const result: Record<string, { month: string; plan: number; actual: number }[]> = {};
 
-		for (const year of Object.keys(planMap)) {
-			result[year] = [];
+		for (const planYear of Object.keys(planMap)) {
+			result[planYear] = [];
 			for (let m = 1; m <= 12; m++) {
 				const monthKey = m.toString().padStart(2, '0');
-				const monthName = format(new Date(Number(year), m - 1, 1), 'MMM', { locale: id });
+				const monthName = format(new Date(Number(planYear), m - 1, 1), 'MMM', { locale: id });
 
-				result[year].push({
+				result[planYear].push({
 					month: monthName,
-					plan: planMap[year][monthKey] || 0,
-					actual: actualMap[year]?.[monthKey] || 0,
+					plan: planMap[planYear][monthKey] || 0,
+					actual: actualMap[planYear]?.[monthKey] || 0,
 				});
 			}
 		}
