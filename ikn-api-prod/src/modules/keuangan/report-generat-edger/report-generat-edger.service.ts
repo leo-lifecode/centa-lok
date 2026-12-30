@@ -321,14 +321,6 @@ export class ReportGeneratEdgerService {
 	}
 
 	async generateTrialBalanceV2(unitId: string[] | string, period: string) {
-		const [year, month] = period.split('-').map(Number);
-
-		// 1. Generate semua periode dari Januari sampai periode yang diminta
-		const periods: string[] = [];
-		for (let m = 1; m <= month; m++) {
-			periods.push(`${year}-${String(m).padStart(2, '0')}`);
-		}
-
 		// 2. Build where condition dinamis untuk unit
 		const unitWhere: any = {
 			NOT: {
@@ -350,11 +342,11 @@ export class ReportGeneratEdgerService {
 		// 	};
 		// }
 
-		// 3. Query semua ledger untuk semua periode tersebut
+		// 3. Query ledger periode yang difilter saja
 		const allLedgers = await this.prisma.generalLedger.findMany({
 			where: {
 				...unitWhere,
-				period: { in: periods },
+				period,
 			},
 			orderBy: {
 				accountCode: 'asc',
@@ -416,42 +408,15 @@ export class ReportGeneratEdgerService {
 		grouped.forEach((acc, accountCode) => {
 			const accountName = acc.accountName;
 
-			// Opening balance bisa diposting di bulan mana saja,
-			// jadi jumlahkan dari Januari sampai periode yang diminta
-			const sumOpening = (key: 'openingDebit' | 'openingCredit') =>
-				periods.reduce((total, p) => total.plus(acc.periods.get(p)?.[key] ?? 0), new Decimal(0));
-
-			const openingD = sumOpening('openingDebit');
-			const openingC = sumOpening('openingCredit');
-
-			let totalMutasiDebit = new Decimal(0);
-			let totalMutasiCredit = new Decimal(0);
-
-			let saldoAwal = new Decimal(0);
-			let saldoAkhir = new Decimal(0);
-
-			periods.forEach((p, index) => {
-				const ledger = acc.periods.get(p);
-
-				const mutasiD = ledger?.debitTotal || new Decimal(0);
-				const mutasiC = ledger?.creditTotal || new Decimal(0);
-
-				if (index === 0) {
-					// Januari => saldoAwal = 0
-					saldoAwal = new Decimal(0);
-				} else {
-					// saldo awal = total mutasi sampai bulan sebelumnya
-					saldoAwal = totalMutasiDebit.minus(totalMutasiCredit);
-				}
-
-				// Tambah mutasi bulan ini ke total
-				totalMutasiDebit = totalMutasiDebit.plus(mutasiD);
-				totalMutasiCredit = totalMutasiCredit.plus(mutasiC);
-
-				// Saldo akhir selalu:
-				// (opening) + (akumulasi mutasi)
-				saldoAkhir = openingD.minus(openingC).plus(totalMutasiDebit.minus(totalMutasiCredit));
-			});
+			// Laporan per bulan: hanya data periode yang difilter
+			const ledger = acc.periods.get(period);
+			const openingD = ledger?.openingDebit || new Decimal(0);
+			const openingC = ledger?.openingCredit || new Decimal(0);
+			const saldoAwal = new Decimal(0);
+			const saldoAkhir = openingD
+				.minus(openingC)
+				.plus(ledger?.debitTotal || 0)
+				.minus(ledger?.creditTotal || 0);
 
 			result.push({
 				accountCode,
