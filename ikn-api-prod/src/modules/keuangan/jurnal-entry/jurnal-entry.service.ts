@@ -818,8 +818,8 @@ export class JurnalEntryService {
 	}
 
 	async remove(id: string, decoded: DecodeTokenType) {
-		// Jurnal BPB (Penerimaan Barang Material) yang sudah di-Revert dari Jurnal (isPosted=false, CONFIRMED):
-		// Hapus = balik stok & status dokumen Gudang jadi REVERTED (buku besar sudah dibalik saat Revert)
+		// Jurnal BPB (Penerimaan Barang Material) yang belum diposting (DRAFT, atau sudah di-Revert dari Jurnal):
+		// Hapus = balik stok & status dokumen Gudang jadi REVERTED (buku besar belum/sudah dibalik)
 		// dan jurnal di-soft-delete. Posting ulang di Gudang membuat jurnal baru.
 		const receiptJournal = await this.prisma.journalEntry.findFirst({
 			where: { id, deletedAt: null },
@@ -829,7 +829,7 @@ export class JurnalEntryService {
 			if (receiptJournal.isPosted) {
 				throw new BadRequestException('Jurnal sudah diposting, tidak dapat dihapus. Revert dulu.');
 			}
-			if (receiptJournal.status !== 'CONFIRMED' || receiptJournal.isRevert !== 'N') {
+			if (!['DRAFT', 'CONFIRMED'].includes(String(receiptJournal.status)) || receiptJournal.isRevert !== 'N') {
 				throw new BadRequestException('Jurnal penerimaan ini belum diposting dari Gudang atau sudah di-Revert.');
 			}
 			return this.rawMaterialService.revertReceipt(receiptJournal.rawMaterialReceiptId, decoded, {

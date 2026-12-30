@@ -1766,7 +1766,7 @@ export class RawMaterialService {
 
 				const totalDebit = journalDetails.reduce((sum, detail) => sum + Number(detail.debit), 0);
 
-				const journal = await tx.journalEntry.create({
+				await tx.journalEntry.create({
 					data: {
 						staffId: decoded.id,
 						date: receipt.date,
@@ -1779,44 +1779,16 @@ export class RawMaterialService {
 						rawMaterialReceiptId: receipt.id,
 						unitId: receipt.unitId,
 						totalBalance: totalDebit,
+						// Jurnal hanya dilempar ke menu Jurnal (khusus RP) sebagai DRAFT.
+						// Buku besar baru terisi saat jurnal diposting dari menu Jurnal.
+						status: 'DRAFT',
+						isPosted: false,
+						isRevert: 'N',
 						details: {
 							create: journalDetails,
 						},
 					},
-					include: {
-						details: true,
-					},
 				});
-
-				// 9. Perbarui General Ledger.
-				for (const detail of journal.details) {
-					const debit = Number(detail.debit);
-					const credit = Number(detail.credit);
-
-					await tx.generalLedger.upsert({
-						where: {
-							unit_accountCode_periode: {
-								unitId: receipt.unitId,
-								accountCode: detail.accountCode,
-								period,
-							},
-						},
-						update: {
-							debitTotal: { increment: debit },
-							creditTotal: { increment: credit },
-						},
-						create: {
-							unitId: receipt.unitId,
-							accountCode: detail.accountCode,
-							period,
-							debitTotal: debit,
-							creditTotal: credit,
-							openingDebit: 0,
-							openingCredit: 0,
-							staffId: decoded.id,
-						},
-					});
-				}
 
 				// 10. Tambahkan Barang Jadi jika checkbox aktif.
 				if (receipt.simpanKeBarangJadi === true) {
@@ -2006,16 +1978,7 @@ export class RawMaterialService {
 					}
 				}
 
-				// 11. Tandai jurnal dan dokumen sebagai POSTED.
-				await tx.journalEntry.update({
-					where: { id: journal.id },
-					data: {
-						isPosted: true,
-						isRevert: 'N',
-						status: 'CONFIRMED',
-					},
-				});
-
+				// 11. Tandai dokumen sebagai POSTED (jurnal tetap DRAFT sampai diposting dari menu Jurnal).
 				return tx.rawMaterialReceipt.update({
 					where: { id: receipt.id },
 					data: { status: 'POSTED' },
@@ -2038,7 +2001,7 @@ export class RawMaterialService {
 
 	/**
 	 * @param options.glAlreadyReverted true jika buku besar sudah dibalik lebih dulu lewat Revert di menu Jurnal
-	 * (jurnal berstatus isPosted=false, CONFIRMED). Maka hanya stok & status dokumen yang dibalik.
+	 * atau jurnal masih DRAFT (isPosted=false). Maka hanya stok & status dokumen yang dibalik.
 	 */
 	async revertReceipt(id: string, decoded: DecodeTokenType, options: { glAlreadyReverted?: boolean } = {}) {
 		const glDone = options.glAlreadyReverted === true;
@@ -2100,14 +2063,17 @@ export class RawMaterialService {
 					throw new BadRequestException('Detail penerimaan tidak ditemukan');
 				}
 
-				const journal = receipt.journalEntry.find(
-					(item) => item.isPosted === !glDone && item.status === 'CONFIRMED' && item.isRevert !== 'Y',
+				// glDone: jurnal belum diposting (DRAFT, atau CONFIRMED setelah di-Revert dari menu Jurnal), buku besar tidak perlu dibalik.
+				const journal = receipt.journalEntry.find((item) =>
+					glDone
+						? !item.isPosted && ['DRAFT', 'CONFIRMED'].includes(String(item.status)) && item.isRevert !== 'Y'
+						: item.isPosted && item.status === 'CONFIRMED' && item.isRevert !== 'Y',
 				);
 
 				if (!journal) {
 					throw new NotFoundException(
 						glDone
-							? 'Revert dulu jurnal penerimaan ini dari menu Jurnal Khusus Rp, baru bisa di-Revert di sini.'
+							? 'Jurnal penerimaan ini sudah diposting. Revert dulu dari menu Jurnal Khusus Rp, baru bisa di-Revert di sini.'
 							: 'Jurnal penerimaan aktif yang sudah diposting tidak ditemukan',
 					);
 				}
