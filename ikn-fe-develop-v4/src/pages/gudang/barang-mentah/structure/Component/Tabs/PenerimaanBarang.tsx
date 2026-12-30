@@ -468,15 +468,12 @@ export default function PenerimaanBarang() {
 
         const canEditOrDelete = isDraft || isReverted;
         const canPost = isDraft || isReverted;
-        // Jurnal sudah di-Revert dari menu Jurnal (belum terposting, CONFIRMED).
+        // Jurnal penerimaan masuk ke menu Jurnal (khusus RP) sebagai DRAFT.
+        // Revert di Gudang aktif selama jurnalnya belum diposting (DRAFT, atau sudah di-Revert dari menu Jurnal).
+        // Setelah jurnal diposting dari menu Jurnal, tombol Revert nonaktif.
         const journal = (record as any)?.journalEntry?.[0];
-        const isJournalReverted =
-          !!journal &&
-          journal.isPosted === false &&
-          journal.isRevert === 'N' &&
-          journal.status === 'CONFIRMED';
-        // Revert di Gudang hanya aktif setelah jurnal di-Revert dari menu Jurnal Khusus Rp.
-        const canRevert = isPosted && isJournalReverted;
+        const isJournalNotPosted = !!journal && journal.isPosted === false && journal.isRevert !== 'Y';
+        const canRevert = isPosted && isJournalNotPosted;
 
         return (
           <Space wrap>
@@ -543,7 +540,7 @@ export default function PenerimaanBarang() {
             {/* REVERT: hanya POSTED, dengan konfirmasi */}
             <Popconfirm
               title="Revert penerimaan barang?"
-              description="Posting akan dibatalkan. Jika berhasil, status menjadi REVERTED."
+              description="Jurnal draft akan dihapus dan stok dibalik. Jika berhasil, status menjadi REVERTED."
               okText="Ya, Revert"
               cancelText="Batal"
               onConfirm={() => handleRevert(record.id)}
