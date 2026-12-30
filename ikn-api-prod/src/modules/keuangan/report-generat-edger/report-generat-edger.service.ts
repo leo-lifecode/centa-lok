@@ -416,9 +416,13 @@ export class ReportGeneratEdgerService {
 		grouped.forEach((acc, accountCode) => {
 			const accountName = acc.accountName;
 
-			// Opening balance hanya dari bulan Januari
-			const openingD = acc.periods.get(`${year}-01`)?.openingDebit || new Decimal(0);
-			const openingC = acc.periods.get(`${year}-01`)?.openingCredit || new Decimal(0);
+			// Opening balance bisa diposting di bulan mana saja,
+			// jadi jumlahkan dari Januari sampai periode yang diminta
+			const sumOpening = (key: 'openingDebit' | 'openingCredit') =>
+				periods.reduce((total, p) => total.plus(acc.periods.get(p)?.[key] ?? 0), new Decimal(0));
+
+			const openingD = sumOpening('openingDebit');
+			const openingC = sumOpening('openingCredit');
 
 			let totalMutasiDebit = new Decimal(0);
 			let totalMutasiCredit = new Decimal(0);
